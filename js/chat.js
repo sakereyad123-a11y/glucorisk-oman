@@ -158,12 +158,13 @@
     var models = cfg.GEMINI_MODELS || ["gemini-3.8-flash"];
     function tryModel(i) {
       if (i >= models.length) return Promise.reject("fail");
+      var ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(function () { ctl.abort(); }, 10000);
       return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent", {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
+        signal: ctl ? ctl.signal : undefined, method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: SYS }] }, contents: contents, generationConfig: { maxOutputTokens: 300, temperature: .4 } })
       }).then(function (r) { if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) return tryModel(i + 1); return r.json().then(function (j) {
         var t = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts ? j.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("").trim() : "";
-        if (!t) throw "empty"; HIST.push({ role: "user", parts: [{ text: q }] }, { role: "model", parts: [{ text: t }] }); return { text: t, model: models[i] }; }); });
+        t = t.replace(/\*\*/g, "").replace(/^#+\s*/gm, ""); if (!t) throw "empty"; HIST.push({ role: "user", parts: [{ text: q }] }, { role: "model", parts: [{ text: t }] }); return { text: t, model: models[i] }; }); }, function (e) { if (e === "auth") throw e; return tryModel(i + 1); });
     }
     return tryModel(0);
   }
