@@ -130,7 +130,7 @@
     var num = q.match(/(\d{2,3})/), sugarWord = /سكر|قراء|reading|sugar|glucose|mg/i.test(q);
     if (num && sugarWord && +num[1] >= 20 && +num[1] <= 600) return { a: numAnswer(+num[1]), why: "number rule" };
     var c = classify(q);
-    if (c.known === 0 || c.p < 0.25) return { a: null, c: c };
+    if (c.known === 0 || c.p < (window.GR_AI_ON && window.GR_AI_ON() ? 0.5 : 0.25)) return { a: null, c: c };
     var a = c.intent === "my_result" ? dynResult() : c.intent === "my_reading" ? dynReading() : A[c.intent];
     return { a: a, c: c };
   }
