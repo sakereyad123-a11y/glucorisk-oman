@@ -79,13 +79,35 @@ MORE = {
  "team": ["الفريق", "مين سواه", "who are the students", "made by", "المطورين", "developers", "الجامعه", "university"],
 }
 for k, v in MORE.items(): DATA[k] = DATA[k] + v
+# AUGMENT: add common phrasings around each original sentence (people often start with these)
+ORIG = sum(len(v) for v in DATA.values())
+PRE_AR = ["ممكن تقولي ", "ابي اعرف ", "سؤال ", "لو سمحت "]
+PRE_EN = ["can you tell me ", "i want to know ", "please "]
 X, y = [], []
 for k, v in DATA.items():
-    for t in v: X.append(norm(t)); y.append(k)
+    for t in v:
+        X.append(norm(t)); y.append(k)
+        ar = any("\u0600" <= ch <= "\u06ff" for ch in t)
+        for pre in (PRE_AR if ar else PRE_EN): X.append(norm(pre + t)); y.append(k)
+print("original sentences:", ORIG, "| after augmentation:", len(X))
 vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), sublinear_tf=True, min_df=1)
 Xv = vec.fit_transform(X)
 clf = LogisticRegression(max_iter=4000, C=30)
-cv = cross_val_score(LogisticRegression(max_iter=4000, C=30), Xv, y, cv=StratifiedKFold(3, shuffle=True, random_state=42))
+# honest CV: evaluate on ORIGINAL sentences only (augmented copies of a test sentence never leak into training)
+Xo = [];yo = []
+for k, v in DATA.items():
+    for t in v: Xo.append(norm(t)); yo.append(k)
+from sklearn.model_selection import StratifiedKFold as SKF
+accs = []
+for tr_i, te_i in SKF(3, shuffle=True, random_state=42).split(Xo, yo):
+    trX, trY = [], []
+    for i in tr_i:
+        t = Xo[i]; trX.append(t); trY.append(yo[i]); ar = any("\u0600" <= ch <= "\u06ff" for ch in t)
+        for pre in (PRE_AR if ar else PRE_EN): trX.append(norm(pre + t)); trY.append(yo[i])
+    v2 = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), sublinear_tf=True).fit(trX)
+    m2 = LogisticRegression(max_iter=4000, C=30).fit(v2.transform(trX), trY)
+    accs.append((m2.predict(v2.transform([Xo[i] for i in te_i])) == [yo[i] for i in te_i]).mean())
+cv = np.array(accs)
 clf.fit(Xv, y)
 print(f"intents: {len(DATA)} | examples: {len(X)} | features: {len(vec.vocabulary_)} | 3-fold CV accuracy: {cv.mean():.3f}")
 
@@ -97,7 +119,7 @@ for g, j in vocab.items():
     nz = {i: round(float(c), 2) for i, c in enumerate(col) if abs(c) > 0.12}
     W[g] = [float(round(vec.idf_[j], 3)), nz] if nz else float(round(vec.idf_[j], 3))
 export = {"classes": list(clf.classes_), "b": [round(float(v), 4) for v in clf.intercept_], "w": W,
-          "cv_acc": round(float(cv.mean()), 3), "n_examples": len(X)}
+          "cv_acc": round(float(cv.mean()), 3), "n_examples": len(X), "n_original": ORIG}
 with open("../js/chat_model.js", "w", encoding="utf-8") as f:
     f.write("window.CHAT_MODEL = " + json.dumps(export, ensure_ascii=False, separators=(",", ":")) + ";\n")
 for q in ["السكر عندي نازل وش اسوي", "is karak bad", "ابي اعرف خطري", "كم الطبيعي", "حس بالم صدر"]:
