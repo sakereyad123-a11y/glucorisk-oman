@@ -14,7 +14,7 @@
     "Do NOT guess values you cannot read. Ignore names, ID numbers and any personal data. " +
     "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null}. " +
     "Never diagnose; say results should be discussed with a doctor. If the image is not a lab report, set readable=false.";
-  function gem(b64) {
+  function gem(b64, prompt) {
     var models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"], K = key(), last = "";
     if (!K) return Promise.reject("nokey");
     function go(i) {
@@ -22,7 +22,7 @@
       var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 35000);
       return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent", {
         signal: ctl.signal, method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": K },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: PROMPT }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt || PROMPT }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
           generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 1500 } })
       }).then(function (r) {
         if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) { last = r.status; return go(i + 1); }
@@ -72,6 +72,36 @@
     if ($("#luse")) $("#luse").onclick = function () { if (window.GR) window.GR.setLabs({ a1c: o.hba1c || "", fpg: o.fasting_mgdl || "", unit: "mg" }); location.hash = "quiz"; };
   }
 
+
+  /* ================= 3. GLUCOMETER PHOTO -> glucose log ================= */
+  var MPROMPT = "This is a photo of a blood glucose meter (glucometer) screen. Read the main glucose reading shown on the display. " +
+    "Return ONLY JSON: {\"readable\":true|false,\"value\":number|null,\"unit\":\"mg/dL\"|\"mmol/L\"|null,\"note\":\"short reason if not readable\"}. " +
+    "If the unit is not shown, infer it: values under 35 are mmol/L, otherwise mg/dL. If the screen shows LO or HI, set readable=false and note it. Do not guess digits you cannot see.";
+  function toB64(file, cb) { var img = new Image(); img.onload = function () { var mx = 1400, sc = Math.min(1, mx / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+    cv.width = img.width * sc; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cb(cv.toDataURL("image/jpeg", .85)); }; img.src = URL.createObjectURL(file); }
+  window.addMeterButton = function () {
+    var anchor = document.getElementById("ladd"); if (!anchor || document.getElementById("mfileM")) return;
+    var wrap = document.createElement("div"); wrap.className = "mt";
+    wrap.innerHTML = '<label class="btn ghost">📷 ' + t(["صوّر شاشة جهاز السكر", "Photograph your meter screen"]) + '<input type="file" accept="image/*" capture="environment" id="mfileM" hidden></label>' +
+      '<span class="small"> ' + t(["والذكاء الاصطناعي يقرأ الرقم ويسجله لك", "and the AI reads and logs the number for you"]) + '</span><div id="mres2" class="mt"></div>';
+    anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+    document.getElementById("mfileM").onchange = function (e) {
+      var f = e.target.files[0]; if (!f) return; var out = document.getElementById("mres2");
+      out.innerHTML = '<span class="spinner"></span> ' + t(["أقرأ الرقم من شاشة الجهاز…", "Reading the number from the screen…"]);
+      toB64(f, function (data) {
+        gem(data.split(",")[1], MPROMPT).then(function (o) {
+          var v = parseFloat(o.value);
+          if (!o.readable || !(v > 0)) { out.innerHTML = '<div class="alert doc"><b>⚕ ' + t(["ما قدرت أقرأ الرقم بوضوح", "I couldn't read the number clearly"]) + "</b>" + t(["صوّر الشاشة من قريب وبدون انعكاس، أو اكتب الرقم بنفسك. وإذا الجهاز يعرض LO أو HI، تعامل معها كحالة عاجلة واتصل بطبيبك.", "Photograph the screen closer without glare, or type the number. If the meter shows LO or HI, treat it as urgent and contact your doctor."]) + "</div>"; return; }
+          var mmol = o.unit === "mmol/L" || v < 35;
+          document.getElementById("lv").value = v; document.getElementById("lu").value = mmol ? "mmol" : "mg";
+          var mg = Math.round(mmol ? v * 18 : v);
+          document.getElementById("ladd").click();
+          out.innerHTML = '<div class="alert green">🤖 ' + t(["قرأت من الشاشة:", "Read from the screen:"]) + ' <b class="ltr">' + v + " " + (mmol ? "mmol/L" : "mg/dL") + "</b> — " + t(["تم تسجيلها ✓", "logged ✓"]) + "</div>";
+          if (mg < 70) { out.innerHTML += '<div class="alert doc"><b>🆘 ' + t(["القراءة منخفضة — أفتح لك دليل الهبوط", "Low reading — opening the low-sugar guide"]) + "</b></div>"; setTimeout(function () { location.hash = "sos"; }, 1800); }
+        }, function (e) { out.innerHTML = '<div class="alert doc"><b>⚕ ' + t(["تعذّرت القراءة", "Couldn't read it"]) + "</b>" + t(["جرّب مرة ثانية أو اكتب الرقم بنفسك.", "Try again or type the number yourself."]) + '<div class="small ltr" style="opacity:.6">' + esc(String(e).slice(0, 40)) + "</div></div>"; });
+      });
+    };
+  };
   /* ================= 2. LOW-SUGAR EMERGENCY ================= */
   var timer = null;
   function speak(txt) { if (location.hash !== "#sos") return; try { var u = new SpeechSynthesisUtterance(txt); u.lang = L() ? "en-US" : "ar-SA"; u.rate = .95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
