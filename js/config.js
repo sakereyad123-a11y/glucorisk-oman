@@ -8,7 +8,7 @@
 // The key is saved only in that browser (the part after # is never sent to any server).
 window.GR_CONFIG = {
   // Recommended: a Google Apps Script proxy (server/gemini_proxy.gs) keeps the key secret. Paste its /exec URL here.
-  PROXY_URL: "",
+  PROXY_URL: "https://script.google.com/macros/s/AKfycbxn9szzcMfYNy2OMZy89d1MmihzGfHEawc3xMXLwdtBRT4HAAhJ3e2R--e9Gg-tjG6u/exec",
   GEMINI_KEY: "",
   GEMINI_MODELS: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"]
 };
