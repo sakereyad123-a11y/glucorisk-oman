@@ -259,10 +259,30 @@
   });
   document.addEventListener("DOMContentLoaded", function () { setTimeout(bindNavWarp, 100); });
   document.addEventListener("click", function (e) { if (e.target && e.target.id === "langBtn") setTimeout(bindNavWarp, 120); });
+
+  /* ---------- entrance: Abdulmalik dances, then flies to his corner ---------- */
+  function intro(done) {
+    var seen = false; try { seen = sessionStorage.getItem("gr_intro") === "1"; sessionStorage.setItem("gr_intro", "1"); } catch (e) {}
+    if (seen || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) { done(0); return; }
+    var o = document.createElement("div"); o.id = "sIntro";
+    o.innerHTML = '<div class="intro-stage"><div class="intro-dancer">' + sprite() + '</div><div class="intro-notes">♪ ♫ ♪</div><h1 class="ltr">GlucoRisk Oman</h1><p>' + (window.STR ? window.STR.intro_hi[L()] : "") + '</p><button class="lang" id="introSkip">' + (window.STR ? window.STR.intro_skip[L()] : "Skip") + "</button></div>";
+    document.body.appendChild(o); var main = $("#salem"); if (main) main.style.visibility = "hidden";
+    [523, 659, 784, 659, 523, 784, 1047].forEach(function (f, i) { tone(f, .14, "square", .04, .1 + i * .16); tone(f / 2, .14, "triangle", .03, .1 + i * .16); });
+    var finished = false;
+    function end() {
+      if (finished) return; finished = true; var d = o.querySelector(".intro-dancer"), r = d.getBoundingClientRect(), m = $("#salem"), mr = m.getBoundingClientRect();
+      d.style.transition = "transform .7s cubic-bezier(.5,-.3,.4,1.3)"; d.style.transform = "translate(" + (mr.left - r.left) + "px," + (mr.top - r.top) + "px) scale(" + (78 / r.width) + ")";
+      o.classList.add("fade"); tone(880, .3, "square", .035, 0, 220);
+      setTimeout(function () { o.remove(); if (m) m.style.visibility = ""; act("jump"); done(300); }, 750);
+    }
+    o.querySelector("#introSkip").onclick = end; o.onclick = function (e) { if (e.target === o) end(); };
+    setTimeout(end, 3000);
+  }
   /* ---------- guided tour ---------- */
   var STEPS = [
     [null, ["أهلاً! أنا عبدالملك 👨‍⚕️ بوريك الموقع في دقيقة.", "Hi! I'm Abdulmalik 👨‍⚕️ Let me show you the site in a minute."]],
     ["quiz", ["هنا «احسب خطرك»: 14 سؤال، والذكاء الاصطناعي يقولك خطر إصابتك بالسكري ويشرح ليش.", "\"Risk test\": 14 questions, and the AI tells you your diabetes risk and why."]],
+    ["plate", ["صوّر أكلك، وأنا أحسب لك السكريات اللي فيه.", "Photograph your meal and I'll estimate its carbs."]],
     ["measure", ["هنا تتعلم كيف ينقاس السكر، وتحرك سكر الدم وتشوف شريط البول يتلون فوق 180.", "Here you learn how sugar is measured — move blood sugar and watch the urine strip change above 180."]],
     ["strip", ["صوّر شريط البول، وأنا أقرأ لون مربع الجلوكوز.", "Photograph a urine strip and I'll read the glucose pad."]],
     ["meds", ["اكتب اسم أي دواء أو صوّر علبته، وأقولك تأثيره على السكر.", "Type any medicine or photograph its box and I'll tell you its effect on sugar."]],
@@ -287,11 +307,11 @@
   document.addEventListener("DOMContentLoaded", function () {
     build();
     var seen = false; try { seen = localStorage.getItem("gr_tour") === "1"; } catch (e) {}
-    setTimeout(function () {
+    intro(function (wait) { setTimeout(function () {
       if (!seen) { SFX.hello(); act("wave"); } if (!seen) bubble("<b>" + esc(tr(["هلا! أنا عبدالملك، ممرض GlucoRisk 👋 أول مرة هنا؟", "Hi! I'm Abdulmalik, GlucoRisk's nurse 👋 First time here?"])) + "</b>",
         '<button class="btn sm" id="tStart">' + tr(["خذني جولة", "Show me around"]) + '</button> <button class="lang" id="tLater">' + tr(["لاحقاً", "Later"]) + "</button>");
       if ($("#tStart")) { $("#tStart").onclick = function () { startTour(0); }; $("#tLater").onclick = function () { hideBubble(); try { localStorage.setItem("gr_tour", "1"); } catch (e) {} }; }
-    }, 1400);
+    }, wait ? 600 : 1400); });
     var g = document.getElementById("langBtn"); document.addEventListener("click", function (e) { if (e.target && e.target.id === "langBtn") setTimeout(window.SALEM.rebuild, 50); });
   });
 })();

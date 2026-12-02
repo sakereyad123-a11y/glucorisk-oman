@@ -8,7 +8,7 @@
   function T(k) { var v = window.STR[k]; return v ? v[L] : k; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(n, d) { return Number(n).toLocaleString(L ? "en-US" : "en-US", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
-  var PAGES = ["home", "quiz", "measure", "strip", "meds", "log", "about"];
+  var PAGES = ["home", "quiz", "plate", "measure", "strip", "meds", "log", "about"];
 
   /* ---------------- header & routing ---------------- */
   function renderHeader() {
@@ -75,9 +75,22 @@
     pts.forEach(function (p) { s += '<circle cx="' + X(p[0]) + '" cy="' + Y(p[1]) + '" r="6" fill="#A32D2D"/><text class="val" x="' + X(p[0]) + '" y="' + (Y(p[1]) - 12) + '" text-anchor="middle" direction="ltr">' + p[1] + "</text><text x=\"" + X(p[0]) + '" y="' + (base + 22) + '" text-anchor="middle" direction="ltr">' + p[0] + "</text>"; });
     return s + "</svg>";
   }
+  function nnSVG() {
+    var layers = [14, 32, 16, 1], W = 900, H = 330, xs = [120, 360, 600, 820], s = '<svg class="nn" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="neural network 14-32-16-1">', nodes = [];
+    layers.forEach(function (n, li) { var show = Math.min(n, li === 1 ? 16 : n), gap = (H - 50) / Math.max(show, 1); nodes[li] = [];
+      for (var i = 0; i < show; i++) nodes[li].push([xs[li], 25 + gap * (i + .5)]); });
+    for (var li = 0; li < 3; li++) nodes[li].forEach(function (a, i) { nodes[li + 1].forEach(function (b, j) { if ((i + j) % (li === 0 ? 3 : 2) === 0)
+      s += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" class="nn-l" style="animation-delay:' + (((i * 7 + j * 3) % 20) / 10) + 's"/>'; }); });
+    nodes.forEach(function (L2, li) { L2.forEach(function (p, i) { s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (li === 3 ? 16 : 7) + '" class="nn-n' + (li === 3 ? " out" : "") + '" style="animation-delay:' + (li * .35 + i * .03) + 's"/>'; }); });
+    var names = ["HighBP", "HighChol", "CholCheck", "BMI", "Smoker", "Stroke", "Heart", "Activity", "Fruits", "Veggies", "GenHlth", "DiffWalk", "Sex", "Age"];
+    nodes[0].forEach(function (p, i) { s += '<text x="' + (p[0] - 14) + '" y="' + (p[1] + 4) + '" text-anchor="end" class="nn-t" direction="ltr">' + names[i] + "</text>"; });
+    s += '<text x="' + xs[3] + '" y="' + (nodes[3][0][1] + 40) + '" text-anchor="middle" class="nn-t b">' + T("ai_out") + "</text>";
+    ["14", "32", "16", "1"].forEach(function (n, li) { s += '<text x="' + xs[li] + '" y="' + (H - 4) + '" text-anchor="middle" class="nn-t b" direction="ltr">' + n + "</text>"; });
+    return s + "</svg>";
+  }
   function renderHome() {
-    var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
-    var icons = { quiz: "❤", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
+    var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["plate", "ti-plate", "f_plate"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
+    var icons = { quiz: "❤", plate: "🍽️", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
     $("#p-home").innerHTML =
       '<div class="hero"><div class="wrap hero-grid"><div class="reveal"><h1>' + T("hero_title") + '</h1><p class="lead">' + T("hero_lead") + '</p><a class="btn" href="#quiz">' + T("hero_cta") + '</a> <a class="btn ghost" href="#measure">' + T("hero_cta2") + '</a></div>' +
       '<div class="hero-img reveal" id="heroImg"><img class="logo-big" src="assets/logo.svg" alt="GlucoRisk Oman logo"></div></div></div>' +
@@ -89,6 +102,9 @@
       '<div class="card reveal center"><h3>' + T("kids_card") + '</h3><div style="font-size:40px;font-weight:800;color:var(--red);margin:6px 0"><span class="count ltr" data-to="6552">0</span></div><p>' + T("kids_txt") + "</p></div></div>" +
       '<div class="grid2 mt"><div class="card reveal"><h3>' + T("ch_rate") + "</h3>" + barChart() + '</div><div class="card reveal"><h3>' + T("ch_growth") + "</h3>" + lineChart() + "</div></div>" +
       '<div class="alert amber reveal mt">' + T("groups_note") + '</div><div class="src">' + T("src_idf") + "</div></div></section>" +
+      '<section class="block"><div class="wrap"><h2 class="center reveal">' + T("ai_title") + '</h2><p class="center reveal">' + T("ai_t") + '</p><div class="card reveal">' + nnSVG() + '</div>' +
+      '<h3 class="center mt reveal">' + T("ai_models") + '</h3><div class="grid3">' + [["🧠", "Neural network", "f_quiz"], ["💬", "Abdulmalik chatbot", "nav_home"], ["🍽️", "Food recognition", "f_plate"], ["🧪", "Strip reader", "f_strip"], ["💊", "OCR + FDA labels", "f_meds"]].map(function (m) {
+        return '<div class="card hov reveal center"><div style="font-size:30px">' + m[0] + '</div><b class="ltr">' + m[1] + "</b></div>"; }).join("") + "</div></div></section>" +
       '<section class="block alt"><div class="wrap"><h2 class="center reveal">' + T("features_title") + '</h2><div class="grid3">' +
       feats.map(function (f) { return '<a class="card hov link reveal" href="#' + f[0] + '"><div class="icon">' + icons[f[0]] + "</div><h3>" + T(f[2]) + "</h3><div class='small'>" + T(f[2] + "_t") + "</div></a>"; }).join("") +
       "</div></div></section>";
@@ -224,6 +240,58 @@
     $("#wiR").oninput = wi; $$(".wi").forEach(function (c) { c.onchange = wi; });
   }
 
+
+  /* ---------------- SMART PLATE ---------------- */
+  var FOODS = [ // carbs per typical portion (approx.)
+    { id: "Dates", e: "🌴", n: ["تمر (3 حبات)", "Dates (3)"], c: 20, gi: "h" }, { id: "Rice", e: "🍚", n: ["رز أبيض (كوب)", "White rice (1 cup)"], c: 45, gi: "h" },
+    { id: "Karak", e: "☕", n: ["كرك بسكر (كوب)", "Sweet karak (1 cup)"], c: 18, gi: "h" }, { id: "Harees", e: "🥣", n: ["هريس (كوب)", "Harees (1 cup)"], c: 30, gi: "m" },
+    { id: "Halwa", e: "🍮", n: ["حلوى عمانية (قطعة)", "Omani halwa (piece)"], c: 20, gi: "h" }, { id: "Bread", e: "🫓", n: ["خبز عربي (رغيف صغير)", "Arabic bread (small)"], c: 33, gi: "h" },
+    { id: "Luqaimat", e: "🍩", n: ["لقيمات (5 حبات)", "Luqaimat (5)"], c: 40, gi: "h" }, { id: "Salad", e: "🥗", n: ["سلطة خضار", "Vegetable salad"], c: 5, gi: "l" },
+    { id: "Soft Drink", e: "🥤", n: ["مشروب غازي (علبة)", "Soft drink (can)"], c: 35, gi: "h" }, { id: "Fish", e: "🐟", n: ["سمك مشوي", "Grilled fish"], c: 0, gi: "l" },
+    { id: "Shuwa", e: "🍖", n: ["شواء (لحم)", "Shuwa (meat)"], c: 2, gi: "l" }, { id: "Laban", e: "🥛", n: ["لبن (كوب)", "Laban (1 cup)"], c: 12, gi: "l" },
+    { id: "Mango", e: "🥭", n: ["منجا (كوب)", "Mango (1 cup)"], c: 25, gi: "m" }, { id: "Juice", e: "🧃", n: ["عصير (كوب)", "Juice (1 cup)"], c: 26, gi: "h" }];
+  var plate = {};
+  function renderPlate() {
+    $("#p-plate").innerHTML = '<section class="block"><div class="wrap" style="max-width:960px"><h2>' + T("pl_title") + "</h2><p>" + T("pl_intro") + '</p><div class="grid2"><div class="card">' +
+      '<label class="btn">📷 ' + T("pl_photo") + '<input type="file" accept="image/*" capture="environment" id="pfile" hidden></label><canvas id="pcv" style="display:none;max-width:100%;border-radius:12px;margin-top:10px"></canvas><div id="pai" class="mt"></div>' +
+      '<p class="small mt">' + T("pl_pick") + '</p><div class="chk" id="pfoods">' + FOODS.map(function (f) { return '<button type="button" class="lang" data-f="' + f.id + '" style="font-weight:500;padding:6px 12px">' + f.e + " " + f.n[L] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="card"><h3>' + T("pl_plate") + '</h3><div id="plist"></div><div id="psum"></div></div></div><p class="small mt">' + T("pl_note") + "</p></div></section>";
+    $$("#pfoods button").forEach(function (b) { b.onclick = function () { addFood(b.dataset.f); }; });
+    $("#pfile").onchange = function (e) {
+      var f = e.target.files[0]; if (!f) return; var img = new Image(), cv = $("#pcv");
+      img.onload = function () {
+        var w = Math.min(520, img.width), sc = w / img.width; cv.width = w; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block";
+        $("#pai").innerHTML = '<span class="spinner"></span> ' + T("sr_ai_load");
+        tmModel("food").then(function (m) {
+          if (!m) { $("#pai").innerHTML = '<div class="alert amber">' + T("pl_nomodel") + "</div>"; return; }
+          return tmPredict(m, cv).then(function (top) {
+            var food = FOODS.filter(function (x) { return x.id === top.className; })[0], pc = Math.round(top.probability * 100);
+            if (top.className === "Other" || !food) { $("#pai").innerHTML = '<div class="alert doc"><b>⚕ ' + T("pl_other") + "</b></div>"; return; }
+            if (top.probability < .7) { $("#pai").innerHTML = '<div class="alert amber">' + T("pl_low") + ' <span class="small ltr">(' + esc(top.className) + " " + pc + "%)</span></div>"; return; }
+            $("#pai").innerHTML = '<div class="alert green">🤖 ' + T("pl_ai") + ": <b>" + food.e + " " + food.n[L] + '</b> <span class="small ltr">' + pc + "%</span></div>"; addFood(food.id);
+          });
+        });
+      };
+      img.src = URL.createObjectURL(f);
+    };
+    drawPlate();
+  }
+  function addFood(id) { plate[id] = (plate[id] || 0) + 1; drawPlate(); }
+  function drawPlate() {
+    if (!$("#plist")) return; var ids = Object.keys(plate).filter(function (k) { return plate[k] > 0; });
+    if (!ids.length) { $("#plist").innerHTML = '<p class="small">' + T("pl_empty") + "</p>"; $("#psum").innerHTML = ""; return; }
+    var total = 0, top = null;
+    $("#plist").innerHTML = ids.map(function (id) { var f = FOODS.filter(function (x) { return x.id === id; })[0], c = f.c * plate[id]; total += c; if (!top || c > top[1]) top = [id, c];
+      return '<div class="factor"><span>' + f.e + " " + f.n[L] + '</span><button class="lang" data-m="' + id + '">−</button><b class="ltr">×' + plate[id] + '</b><button class="lang" data-p="' + id + '">+</button><b style="min-width:70px;text-align:end">' + c + " " + T("pl_g") + "</b></div>"; }).join("");
+    $$("#plist [data-p]").forEach(function (b) { b.onclick = function () { addFood(b.dataset.p); }; });
+    $$("#plist [data-m]").forEach(function (b) { b.onclick = function () { plate[b.dataset.m]--; drawPlate(); }; });
+    var lv = total < 45 ? "low" : total < 75 ? "mid" : "high", col = { low: "#3B6D11", mid: "#BA7517", high: "#A32D2D" }[lv], pct = Math.min(100, total / 120 * 100), tips = [];
+    if (plate.Rice && top[0] === "Rice") tips.push(T("pl_tip_rice")); if (plate["Soft Drink"] || plate.Juice) tips.push(T("pl_tip_drink")); if (plate.Dates > 1) tips.push(T("pl_tip_dates")); if (lv !== "low") tips.push(T("pl_tip_walk"));
+    var log = []; try { log = JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) {} var last = log.length ? log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }) : null, cx = "";
+    if (last && Date.now() - last.ts < 864e5) { if (last.v < 70) cx = '<div class="alert doc mt"><b>⚕ ' + last.v + ' mg/dL</b>' + T("pl_cx_low") + "</div>"; else if (last.v > 180 && lv !== "low") cx = '<div class="alert doc mt"><b>⚕ ' + last.v + ' mg/dL</b>' + T("pl_cx_high") + "</div>"; }
+    $("#psum").innerHTML = '<div class="mt"><b>' + T("pl_total") + ': <span style="font-size:24px;color:' + col + '">' + total + " " + T("pl_g") + '</span></b><div class="bar" style="height:12px"><i style="width:' + pct + "%;background:" + col + '"></i></div><div style="color:' + col + ';font-weight:700;margin-top:6px">' + T("pl_lv_" + lv) + "</div></div>" +
+      tips.map(function (t) { return '<div class="alert amber" style="margin:8px 0">' + t + "</div>"; }).join("") + cx;
+  }
   /* ---------------- MEASURE (how sugar is measured) ---------------- */
   var REF = [ // approximate dipstick glucose pad colours (mg/dL in urine)
     { k: "Negative", lab: "neg", mg: 0, c: [70, 190, 215] }, { k: "Trace", lab: "Trace", mg: 100, c: [110, 190, 170] },
@@ -514,7 +582,7 @@
   }
 
   /* ---------------- boot ---------------- */
-  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); renderAbout(); }
+  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); renderPlate(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };
     applyLang(); renderAll(); route();
