@@ -174,6 +174,9 @@ window.STR = {
   cx_mixed:["هذا الدواء قد يرفع السكر أو يخفضه. قِس السكر أكثر من المعتاد أثناء استخدامه، خاصة إذا كانت قراءتك الحالية خارج النطاق.","This medicine may raise or lower sugar. Check more often while using it, especially if your current reading is out of range."],
   cx_neutral:["لا يُعرف لهذا الدواء تأثير على السكر، فقراءتك الحالية لا تغيّر شيئاً في استخدامه.","This medicine has no known effect on sugar, so your current reading doesn't change how you use it."],
   cx_doc:["يُفضَّل الرجوع للطبيب أو الصيدلي قبل أي تغيير.","Check with your doctor or pharmacist before any change."],
+  fda_raise:["النشرة تذكر ارتفاع السكر","The label mentions high blood sugar"], fda_lower:["النشرة تذكر هبوط السكر","The label mentions low blood sugar"],
+  fda_mixed:["النشرة تذكر ارتفاع أو هبوط السكر","The label mentions high or low blood sugar"], fda_mask:["النشرة تذكر إخفاء أعراض الهبوط","The label mentions hiding low-sugar signs"],
+  cx_fda_lower:["النشرة تذكر هبوط السكر كعرض جانبي محتمل، وهذا لا يعني أن الدواء علاج لارتفاع السكر. راقب قراءاتك أثناء استخدامه.","The label lists low blood sugar as a possible side effect; that doesn't make it a treatment for high sugar. Watch your readings while using it."],
   md_why:["لماذا؟","Why?"], md_src:["المصدر","Source"], md_list:["أمثلة من القاعدة","Examples in the database"],
 
   // log
