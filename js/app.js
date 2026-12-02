@@ -8,7 +8,7 @@
   function T(k) { var v = window.STR[k]; return v ? v[L] : k; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(n, d) { return Number(n).toLocaleString(L ? "en-US" : "en-US", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
-  var PAGES = ["home", "quiz", "measure", "strip", "meds", "log", "about"];
+  var PAGES = ["home", "quiz", "labs", "sos", "measure", "strip", "meds", "log", "about"];
 
   /* ---------------- header & routing ---------------- */
   function renderHeader() {
@@ -579,7 +579,8 @@
   }
 
   /* ---------------- boot ---------------- */
-  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); renderAbout(); }
+  window.GR = { T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
+  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };
     applyLang(); renderAll(); route();
