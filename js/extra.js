@@ -15,16 +15,13 @@
     "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null}. " +
     "Never diagnose; say results should be discussed with a doctor. If the image is not a lab report, set readable=false.";
   function gem(b64, prompt) {
-    var models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"], K = key(), last = "";
-    if (!K) return Promise.reject("nokey");
+    var models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"], last = "";
+    if (!window.GR_AI_ON()) return Promise.reject("nokey");
     function go(i) {
       if (i >= models.length) return Promise.reject("fail:" + last);
       var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 35000);
-      return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent", {
-        signal: ctl.signal, method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": K },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt || PROMPT }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
-          generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 1500 } })
-      }).then(function (r) {
+      return window.GR_GEMINI(models[i], { contents: [{ role: "user", parts: [{ text: prompt || PROMPT }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
+          generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 1500 } }, ctl.signal).then(function (r) {
         if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) { last = r.status; return go(i + 1); }
         return r.json().then(function (j) {
           var txt = ((j.candidates || [])[0] || {}).content; txt = txt && txt.parts ? txt.parts.map(function (p) { return p.text || ""; }).join("") : "";

@@ -153,16 +153,13 @@
   (function () { var m = location.hash.match(/gkey=([^&]+)/); if (m) { try { localStorage.setItem("gr_gkey", decodeURIComponent(m[1])); } catch (e) {} history.replaceState(null, "", location.pathname + location.search + "#home"); } })();
   function gkey() { var c = (window.GR_CONFIG || {}).GEMINI_KEY; if (c) return c; try { return localStorage.getItem("gr_gkey") || ""; } catch (e) { return ""; } }
   function askGemini(q) {
-    var cfg = window.GR_CONFIG || {}, KEY = gkey(); if (!KEY) return Promise.reject("nokey");
+    var cfg = window.GR_CONFIG || {}; if (!window.GR_AI_ON()) return Promise.reject("nokey");
     var ctx = geminiContext(), contents = HIST.slice(-6).concat([{ role: "user", parts: [{ text: (ctx ? "[Context: " + ctx + "]\n" : "") + q }] }]);
     var models = cfg.GEMINI_MODELS || ["gemini-3.8-flash"];
     function tryModel(i) {
       if (i >= models.length) return Promise.reject("fail");
       var ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(function () { ctl.abort(); }, 10000);
-      return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent", {
-        signal: ctl ? ctl.signal : undefined, method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: SYS }] }, contents: contents, generationConfig: { maxOutputTokens: 300, temperature: .4 } })
-      }).then(function (r) { if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) return tryModel(i + 1); return r.json().then(function (j) {
+      return window.GR_GEMINI(models[i], { systemInstruction: { parts: [{ text: SYS }] }, contents: contents, generationConfig: { maxOutputTokens: 300, temperature: .4 } }, ctl ? ctl.signal : undefined).then(function (r) { if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) return tryModel(i + 1); return r.json().then(function (j) {
         var t = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts ? j.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("").trim() : "";
         t = t.replace(/\*\*/g, "").replace(/^#+\s*/gm, ""); if (!t) throw "empty"; HIST.push({ role: "user", parts: [{ text: q }] }, { role: "model", parts: [{ text: t }] }); return { text: t, model: models[i] }; }); }, function (e) { if (e === "auth") throw e; return tryModel(i + 1); });
     }
@@ -198,7 +195,7 @@
   function ask(q) {
     add(esc(q), "me"); var r = reply(q);
     setTimeout(function () {
-      if (!r.a && gkey()) {
+      if (!r.a && window.GR_AI_ON()) {
         var wait = document.createElement("div"); wait.className = "salem-m bot"; wait.innerHTML = '<span class="spinner"></span>'; $("#sMsgs").appendChild(wait); talk(1500);
         askGemini(q).then(function (g) { wait.remove(); say([g.text, g.text], "Gemini (" + g.model + ") · " + tr(["تحقق دائماً مع طبيبك", "always check with your doctor"])); },
           function () { wait.remove(); say(["ما قدرت أوصل للمساعد الذكي الحين 🤔 جرّب تسألني بطريقة ثانية، أو اختر من الأزرار. وللأسئلة عن حالتك الخاصة اسأل طبيبك ⚕️", "I couldn't reach the smart assistant right now 🤔 Try rephrasing or pick a button. For your own case, ask your doctor ⚕️"]); });
