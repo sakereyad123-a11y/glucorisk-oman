@@ -1,5 +1,8 @@
 # GlucoRisk Oman 🩸 C₆H₁₂O₆
 
+> 📚 **Resources, data, sources & code overview:** [RESOURCES.md](RESOURCES.md)
+
+
 **Live site:** https://sakereyad123-a11y.github.io/glucorisk-oman/
 
 AI-powered **type 2 diabetes risk calculator for Oman** (Arabic / English).

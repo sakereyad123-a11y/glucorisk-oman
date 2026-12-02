@@ -1,0 +1,527 @@
+﻿intent,sentence
+greet,هلا
+greet,السلام عليكم
+greet,مرحبا
+greet,هلا نورة
+greet,شلونك
+greet,كيف حالك
+greet,صباح الخير
+greet,مساء الخير
+greet,hi
+greet,hello
+greet,hey noura
+greet,good morning
+greet,اهلين
+greet,يا هلا
+greet,هاي
+greet,مرحبا نوره
+greet,السلام
+greet,hi there
+greet,hello noura
+greet,هلا والله
+greet,good evening
+greet,مساء النور
+thanks,شكرا
+thanks,مشكورة
+thanks,يعطيك العافيه
+thanks,تسلمين
+thanks,thanks
+thanks,thank you
+thanks,باي
+thanks,مع السلامه
+thanks,bye
+thanks,الله يسعدك
+thanks,ممتاز شكرا
+thanks,great thanks
+thanks,شكرا لك
+thanks,thank you so much
+thanks,مشكوره نوره
+thanks,thx
+thanks,يعطيك الف عافيه
+thanks,see you
+thanks,الله يعافيك
+thanks,ok thanks
+about_site,وش هذا الموقع
+about_site,ايش هو جلوكو ريسك
+about_site,شو الموقع ذا
+about_site,وش فايدة الموقع
+about_site,what is this site
+about_site,what is glucorisk
+about_site,what does this website do
+about_site,وش تقدرين تسوين
+about_site,what can you do
+about_site,منو انتي
+about_site,who are you
+about_site,عرفيني على الموقع
+about_site,وش هو الموقع
+about_site,عن الموقع
+about_site,شنو هذا
+about_site,tell me about this site
+about_site,what is this
+about_site,ايش الموقع هذا
+about_site,وش تسوي نوره
+about_site,what are you
+tour,كيف استخدم الموقع
+tour,علميني كيف استعمله
+tour,خذيني جوله
+tour,ابغى شرح للموقع
+tour,وريني الموقع
+tour,how do i use this
+tour,show me around
+tour,give me a tour
+tour,tour
+tour,انا جديد
+tour,اول مره ادخل
+tour,i am new here
+tour,ساعديني ما اعرف استخدمه
+tour,كيف استعمل الموقع
+tour,شرحي لي الموقع
+tour,جوله في الموقع
+tour,help me use the site
+tour,how does this website work
+tour,انا طفل كيف استخدمه
+tour,ما فهمت الموقع
+tour,guide me
+calc,ابغى احسب خطري
+calc,هل انا معرض للسكري
+calc,احسب نسبة الخطر
+calc,عندي سكري ولا لا
+calc,ابغى اختبار السكري
+calc,check my risk
+calc,am i at risk of diabetes
+calc,calculate my risk
+calc,do i have diabetes
+calc,ابي اعرف اذا عندي خطر
+calc,سوي لي الاختبار
+calc,start the test
+calc,احسب خطري
+calc,ابغى اعرف خطري
+calc,اختبار الخطر
+calc,risk test
+calc,take the test
+calc,هل بيجيني سكري
+calc,will i get diabetes
+calc,ابي احسب
+what_dm,وش هو السكري
+what_dm,ما هو مرض السكري
+what_dm,ايش يعني سكري
+what_dm,what is diabetes
+what_dm,explain diabetes
+what_dm,شرح السكري
+what_dm,كيف يصير السكري
+what_dm,how does diabetes happen
+what_dm,ليش يجي السكري
+what_dm,سبب السكري
+what_dm,السكري وش هو
+what_dm,تعريف السكري
+what_dm,مرض السكر
+what_dm,diabetes meaning
+what_dm,what is diabetes mellitus
+what_dm,وش معنى السكري
+what_dm,define diabetes
+what_dm,السكر مرض ايش
+types,الفرق بين النوع الاول والثاني
+types,وش النوع الاول
+types,النوع الثاني وش هو
+types,type 1 vs type 2
+types,difference between type 1 and type 2
+types,what is type 1 diabetes
+types,سكري النوع الاول
+types,انواع السكري
+types,types of diabetes
+types,سكري الحمل
+types,النوع الاول
+types,النوع الثاني
+types,type 2 diabetes
+types,type 1
+types,سكري نوع ثاني
+types,what is type 2
+types,وش الفرق بين الانواع
+types,kinds of diabetes
+symptoms,وش اعراض السكري
+symptoms,اعراض السكر
+symptoms,كيف اعرف ان عندي سكر
+symptoms,عطشان وايد واروح الحمام كثير
+symptoms,symptoms of diabetes
+symptoms,signs of diabetes
+symptoms,what are the symptoms
+symptoms,تعب وعطش
+symptoms,نزل وزني بدون سبب
+symptoms,رؤيه مشوشه
+symptoms,جروحي ما تطيب
+symptoms,اعراض
+symptoms,علامات السكري
+symptoms,عندي عطش كثير
+symptoms,i pee a lot
+symptoms,always thirsty
+symptoms,symptoms
+symptoms,كثرة التبول
+symptoms,تعب دايم
+prevent,كيف امنع السكري
+prevent,كيف اقلل الخطر
+prevent,وش اسوي عشان ما يجيني سكر
+prevent,how to prevent diabetes
+prevent,lower my risk
+prevent,reduce diabetes risk
+prevent,نصائح للوقايه
+prevent,الوقايه من السكري
+prevent,how can i avoid diabetes
+prevent,انزل نسبتي
+prevent,وقايه
+prevent,كيف ابعد السكري
+prevent,اقلل خطري
+prevent,prevention
+prevent,prevent type 2
+prevent,how to lower risk
+prevent,ابي انزل الخطر
+prevent,tips to avoid diabetes
+food,وش اكل
+food,التمر يرفع السكر
+food,الرز مضر
+food,الكرك فيه سكر
+food,اكل عماني صحي
+food,what should i eat
+food,are dates bad
+food,is rice bad for diabetes
+food,diet for diabetes
+food,الحلوى العمانيه
+food,كم تمره اكل
+food,food tips
+food,اكل صحي
+food,الاكل
+food,التمر
+food,الرز
+food,الكرك
+food,dates
+food,rice
+food,karak tea
+food,what to eat
+food,ايش اكل
+food,is karak bad
+food,الحلويات
+exercise,الرياضه
+exercise,كم امشي
+exercise,المشي يفيد
+exercise,exercise
+exercise,how much should i walk
+exercise,does walking help
+exercise,تمارين للسكري
+exercise,نشاط بدني
+exercise,workout for diabetes
+exercise,الجيم
+exercise,امشي
+exercise,رياضه
+exercise,walking
+exercise,sport
+exercise,كم دقيقه رياضه
+exercise,physical activity
+exercise,تمرين
+exercise,exercise tips
+ramadan,رمضان
+ramadan,الصيام والسكري
+ramadan,اقدر اصوم
+ramadan,fasting in ramadan
+ramadan,can i fast with diabetes
+ramadan,نصائح رمضان
+ramadan,السحور والفطور
+ramadan,ramadan tips
+ramadan,الصيام
+ramadan,صيام
+ramadan,fasting
+ramadan,ramadan fasting
+ramadan,هل الصيام خطر
+ramadan,رمضان والسكر
+ramadan,iftar
+ramadan,suhoor
+hypo,سكري نازل
+hypo,هبوط السكر
+hypo,وش اسوي اذا نزل السكر
+hypo,السكر عندي 60
+hypo,low blood sugar
+hypo,hypoglycemia
+hypo,what to do if sugar is low
+hypo,رجفه وعرق وجوع
+hypo,قاعدة 15
+hypo,15 15 rule
+hypo,my sugar is low
+hypo,حاس بدوخه والسكر نازل
+hypo,هبوط
+hypo,نازل السكر
+hypo,سكر منخفض
+hypo,low sugar
+hypo,hypo
+hypo,sugar dropped
+hypo,عندي هبوط
+hypo,sugar 55
+hyper,سكري مرتفع
+hyper,السكر عندي 300
+hyper,ارتفاع السكر وش اسوي
+hyper,high blood sugar
+hyper,hyperglycemia
+hyper,what to do if sugar is high
+hyper,سكري عالي
+hyper,my sugar is high
+hyper,السكر طالع
+hyper,ارتفاع
+hyper,سكر عالي
+hyper,مرتفع
+hyper,high sugar
+hyper,sugar is 280
+hyper,sugar too high
+hyper,عندي ارتفاع
+hyper,السكر 250
+ranges,كم المعدل الطبيعي للسكر
+ranges,السكر الطبيعي كم
+ranges,normal sugar level
+ranges,what is normal blood sugar
+ranges,كم لازم يكون السكر صايم
+ranges,normal range glucose
+ranges,السكر بعد الاكل كم
+ranges,fasting glucose normal
+ranges,ارقام السكر
+ranges,الطبيعي
+ranges,كم الطبيعي
+ranges,المعدل الطبيعي
+ranges,normal level
+ranges,normal values
+ranges,normal range
+ranges,كم السكر الطبيعي بعد الاكل
+ranges,target range
+a1c,وش هو التراكمي
+a1c,السكر التراكمي
+a1c,hba1c
+a1c,what is a1c
+a1c,a1c meaning
+a1c,فحص التراكمي
+a1c,كم التراكمي الطبيعي
+a1c,glycated hemoglobin
+a1c,تراكمي
+a1c,التراكمي كم
+a1c,a1c
+a1c,hemoglobin a1c
+a1c,فحص السكر التراكمي
+a1c,a1c normal
+a1c,a1c test
+a1c,وش يعني تراكمي
+strip,كيف اقرا شريط البول
+strip,قارئ الشريط
+strip,شريط البول
+strip,urine strip
+strip,how to read urine strip
+strip,read my strip
+strip,ليش الشريط سلبي
+strip,why is my strip negative
+strip,صورت الشريط
+strip,العتبه الكلويه
+strip,شريط
+strip,الشريط
+strip,strip
+strip,dipstick
+strip,urine test
+strip,فحص البول
+strip,قراءة الشريط
+strip,glucose in urine
+meds,هل الدواء يرفع السكر
+meds,ابغى افحص دواء
+meds,البنادول يأثر على السكر
+meds,check a medicine
+meds,does this medicine affect sugar
+meds,فاحص الادويه
+meds,دوا الكورتيزون
+meds,medicine checker
+meds,ادويه السكر
+meds,can i take panadol
+meds,دواء
+meds,ادويه
+meds,الدواء
+meds,medicine
+meds,drug
+meds,medication
+meds,حبوب
+meds,pills sugar
+log,ابغى اسجل قراءتي
+log,سجل السكر
+log,كيف اسجل القراءه
+log,log my reading
+log,record my glucose
+log,جهاز السكر
+log,glucometer
+log,وين اكتب القراءه
+log,track my sugar
+log,سجل
+log,قراءه
+log,اسجل
+log,log
+log,record
+log,reading log
+log,اسجل السكر
+log,glucose log
+model,كيف يشتغل الذكاء الاصطناعي
+model,وش النموذج
+model,كم دقة النموذج
+model,how does the ai work
+model,how accurate is it
+model,neural network
+model,الشبكه العصبيه
+model,how was the model trained
+model,مين درب النموذج
+model,auc
+model,هل النتيجه دقيقه
+model,الذكاء الاصطناعي
+model,النموذج
+model,ai
+model,model
+model,accuracy
+model,دقة
+model,كيف تحسبون
+model,how do you calculate
+privacy,هل تحفظون بياناتي
+privacy,خصوصيه
+privacy,وين تروح معلوماتي
+privacy,privacy
+privacy,do you save my data
+privacy,is my data safe
+privacy,تشاركون معلوماتي
+privacy,my information
+privacy,بياناتي
+privacy,معلوماتي
+privacy,data
+privacy,safe
+privacy,هل احد يشوف بياناتي
+privacy,privacy policy
+privacy,تحفظون
+privacy,stored
+insulin,وش هو الانسولين
+insulin,الانسولين
+insulin,what is insulin
+insulin,insulin
+insulin,ابر الانسولين
+insulin,insulin injections
+insulin,ليش ياخذون انسولين
+insulin,انسولين
+insulin,هرمون الانسولين
+insulin,insulin hormone
+insulin,insulin shots
+insulin,وش يسوي الانسولين
+insulin,what does insulin do
+insulin,insulin pen
+insulin,ابره
+pancreas,البنكرياس
+pancreas,خلايا بيتا
+pancreas,خلايا الفا
+pancreas,الجلوكاجون
+pancreas,pancreas
+pancreas,beta cells
+pancreas,alpha cells
+pancreas,glucagon
+pancreas,وش وظيفة البنكرياس
+pancreas,بنكرياس
+pancreas,بيتا
+pancreas,الفا
+pancreas,beta
+pancreas,alpha
+pancreas,islets
+pancreas,جزر لانغرهانس
+pancreas,langerhans
+kids,سكري الاطفال
+kids,ولدي عنده سكر
+kids,الاطفال والسكري
+kids,diabetes in children
+kids,my child has diabetes
+kids,kids diabetes
+kids,بنتي عطشانه وايد
+kids,هل الموقع للاطفال
+kids,can kids use this
+kids,طفل
+kids,اطفال
+kids,child
+kids,children
+kids,kids
+kids,ولدي
+kids,بنتي
+kids,صغير عنده سكر
+emergency,اغماء
+emergency,ما يرد علي
+emergency,فاقد الوعي
+emergency,الم في الصدر
+emergency,صعوبه في التنفس
+emergency,قيء مستمر وعطش
+emergency,chest pain
+emergency,fainted
+emergency,unconscious
+emergency,can't breathe
+emergency,emergency
+emergency,حالة طوارئ
+emergency,تشنج
+emergency,seizure
+emergency,ريحة فمه مثل الفواكه
+emergency,طوارئ
+emergency,اسعاف
+emergency,ambulance
+emergency,help urgent
+emergency,غيبوبه
+emergency,coma
+emergency,not breathing
+emergency,دايخ وطاح
+emergency,collapsed
+my_result,اشرحي نتيجتي
+my_result,وش معنى نتيجتي
+my_result,ليش نسبتي عاليه
+my_result,explain my result
+my_result,why is my risk high
+my_result,what does my result mean
+my_result,نتيجتي
+my_result,my score
+my_result,النتيجه
+my_result,result
+my_result,نسبتي
+my_result,my risk
+my_result,وش يعني مؤشري
+my_result,my index
+my_result,explain result
+my_result,ليش طلعت لي
+my_reading,قراءتي الاخيره
+my_reading,وش رايك في قراءتي
+my_reading,سكري اليوم كيف
+my_reading,my last reading
+my_reading,how is my sugar today
+my_reading,is my reading ok
+my_reading,قراءتي طبيعيه
+my_reading,قراءتي
+my_reading,my reading
+my_reading,سكري الحين
+my_reading,my sugar now
+my_reading,اخر قراءه
+my_reading,last reading
+my_reading,قراءة اليوم
+my_reading,today reading
+doctor,متى اروح الطبيب
+doctor,لازم اراجع دكتور
+doctor,when should i see a doctor
+doctor,do i need a doctor
+doctor,وين افحص
+doctor,where can i get tested
+doctor,المركز الصحي
+doctor,health center
+doctor,دكتور
+doctor,طبيب
+doctor,doctor
+doctor,clinic
+doctor,مستشفى
+doctor,hospital
+doctor,see a doctor
+doctor,وين اروح
+team,منو سوى الموقع
+team,مين الفريق
+team,who made this
+team,who built this site
+team,الطلاب
+team,team
+team,الفريق
+team,مين سواه
+team,who are the students
+team,made by
+team,المطورين
+team,developers
+team,الجامعه
+team,university
