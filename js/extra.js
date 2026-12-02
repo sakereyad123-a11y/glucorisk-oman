@@ -53,7 +53,7 @@
         $("#lres").innerHTML = '<span class="spinner"></span> ' + t(["الذكاء الاصطناعي يقرأ التحليل… قد ياخذ حتى دقيقة", "The AI is reading your report… this can take up to a minute"]);
         gem(data.split(",")[1]).then(show, function (e) { console.warn("lab reader:", e);
           $("#lres").innerHTML = '<div class="alert doc"><b>⚕ ' + t(["تعذّرت قراءة التحليل", "Couldn't read the report"]) + "</b>" +
-            t(e === "nokey" ? ["المساعد الذكي غير متصل في هذا الجهاز.", "The AI assistant isn't connected on this device."] : ["جرّب صورة أوضح في إضاءة جيدة، أو أدخل الأرقام بنفسك في «احسب خطرك». ولفهم نتائجك، اسأل طبيبك.", "Try a clearer photo in good light, or type the numbers in the risk test. Ask your doctor to explain your results."]) + '<div class="small ltr" style="margin-top:4px;opacity:.6">' + esc(String(e).slice(0, 40)) + "</div></div>";
+            t(e === "nokey" || e === "auth" ? ["قراءة الصور غير متاحة على هذا الجهاز حالياً. أدخل الأرقام بنفسك في «احسب خطرك».", "Photo reading isn't available on this device right now. Type your numbers in the risk test."] : ["جرّب صورة أوضح في إضاءة جيدة، أو أدخل الأرقام بنفسك في «احسب خطرك». ولفهم نتائجك، اسأل طبيبك.", "Try a clearer photo in good light, or type the numbers in the risk test. Ask your doctor to explain your results."]) + '<div class="small ltr" style="margin-top:4px;opacity:.6">' + esc(String(e).slice(0, 40)) + "</div></div>";
         });
       };
       img.src = URL.createObjectURL(f);
@@ -98,7 +98,7 @@
           document.getElementById("ladd").click();
           out.innerHTML = '<div class="alert green">🤖 ' + t(["قرأت من الشاشة:", "Read from the screen:"]) + ' <b class="ltr">' + v + " " + (mmol ? "mmol/L" : "mg/dL") + "</b> — " + t(["تم تسجيلها ✓", "logged ✓"]) + "</div>";
           if (mg < 70) { out.innerHTML += '<div class="alert doc"><b>🆘 ' + t(["القراءة منخفضة — أفتح لك دليل الهبوط", "Low reading — opening the low-sugar guide"]) + "</b></div>"; setTimeout(function () { location.hash = "sos"; }, 1800); }
-        }, function (e) { out.innerHTML = '<div class="alert doc"><b>⚕ ' + t(["تعذّرت القراءة", "Couldn't read it"]) + "</b>" + t(["جرّب مرة ثانية أو اكتب الرقم بنفسك.", "Try again or type the number yourself."]) + '<div class="small ltr" style="opacity:.6">' + esc(String(e).slice(0, 40)) + "</div></div>"; });
+        }, function (e) { var off = e === "auth" || e === "nokey"; out.innerHTML = '<div class="alert doc"><b>⚕ ' + t(off ? ["قراءة الصور غير متاحة على هذا الجهاز حالياً", "Photo reading isn't available on this device right now"] : ["تعذّرت القراءة", "Couldn't read it"]) + "</b>" + t(["اكتب الرقم بنفسك في الخانة فوق.", "Type the number in the box above."]) + '<div class="small ltr" style="opacity:.6">' + esc(String(e).slice(0, 40)) + "</div></div>"; });
       });
     };
   };
