@@ -198,6 +198,7 @@
     if (lastX.BMI < 16 || lastX.BMI > 50) docs.push(T("doc_bmi"));
     var border = Math.abs(p - 30) < 4 || Math.abs(p - 60) < 4;
     var f = factors(lastX, p), fmax = f.length ? f[0][1] : 1;
+    window.GR_STATE = { p: p, lv: lv, factors: f.map(function (z) { return T("f_" + z[0]); }) };
     var h = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("res_title") + '</h2><div class="grid2"><div class="card center">' + gauge(p) +
       '<div class="level lv-' + lv + '">' + T("lv_" + lv) + "</div><p>" + T("rec_" + lv) + '</p><p class="small">' + T("idx_note") + "</p></div>" +
       '<div class="card"><h3>' + T("top_f") + "</h3>" + (f.length ? f.map(function (z) { return '<div class="factor"><span>' + T("f_" + z[0]) + '</span><div><i data-w="' + Math.round(z[1] / fmax * 100) + '"></i></div><b class="ltr">+' + Math.round(z[1]) + "</b></div>"; }).join("") : "<p>" + T("top_none") + "</p>") +

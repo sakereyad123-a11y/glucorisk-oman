@@ -1,0 +1,170 @@
+/* GlucoRisk Oman — "Abdulmalik" (عبدالملك), the pixel-art nurse: guided tour + chatbot.
+   The chatbot runs a text-classification model we trained (notebook/train_chatbot.py):
+   character n-gram TF-IDF + multinomial logistic regression, 29 intents, Arabic dialect + English. */
+(function () {
+  "use strict";
+  var CM = window.CHAT_MODEL, $ = function (s, r) { return (r || document).querySelector(s); };
+  function L() { return document.body.dir === "ltr" ? 1 : 0; }
+  function tr(a) { return a[L()]; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  /* ---------- pixel art (16 x 20) ---------- */
+  var ART = [
+    "....OOOOOOOO....", "...OWWWRRWWWO...", "...OWWRRRRWWO...", "...OWWWRRWWWO...",
+    "...OHHHHHHHHO...", "..OHHSSSSSSHHO..", "..OHSSSSSSSSHO..", "..OSSESSSSESSO..",
+    "..OSSSSSSSSSSO..", "..OSBSSMMSSBSO..", "...OSSSSSSSSO...", "....OOSSSSOO....",
+    "...ORRRWWRRRO...", "..ORRRRGWRRRRO..", ".OSORRRRGRRROSO.", ".OSORRRRGRRROSO.",
+    ".OOORRRRGGRROOO.", "....OPPPPPPO....", "....OPPOOPPO....", "....OKKO.OKKO..."];
+  var PAL = { O: "#2c2c2a", H: "#3b2416", S: "#e8b48a", E: "#2c2c2a", W: "#ffffff", R: "#A32D2D", B: "#F09595", M: "#791F1F", G: "#b4b2a9", P: "#444441", K: "#2c2c2a" };
+  function sprite() {
+    var s = '<svg class="salem-svg" viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true">';
+    ART.forEach(function (row, y) {
+      row = (row + "................").slice(0, 16);
+      for (var x = 0; x < 16; x++) { var c = row[x]; if (c === ".") continue;
+        s += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + PAL[c] + '"' + (c === "E" ? ' class="eye"' : c === "M" ? ' class="mouth"' : "") + "/>"; }
+    });
+    return s + '<rect class="mouth-open" x="7" y="9" width="2" height="1.6" fill="#501313"/></svg>';
+  }
+
+  /* ---------- answers ---------- */
+  var GO = function (p) { return function () { location.hash = p; }; };
+  var A = {
+    greet: [["هلا والله! 👋 أنا عبدالملك، ممرض GlucoRisk. اسألني عن السكري، أو قل «جولة» وأوريك الموقع.", "Hi! 👋 I'm Abdulmalik, GlucoRisk's nurse. Ask me about diabetes, or say \"tour\" and I'll show you around."]],
+    thanks: [["العفو! صحتك تهمني 💚 إذا احتجت شي أنا هنا.", "You're welcome! Your health matters 💚 I'm here if you need anything."]],
+    about_site: [["GlucoRisk Oman يقدّر خطر إصابتك بالسكري من النوع الثاني بشبكة عصبية دربها الفريق على 253,680 شخص، وفيه قارئ لشريط البول، وفاحص أدوية، وسجل لقراءات السكر.", "GlucoRisk Oman estimates your type 2 diabetes risk with a neural network our team trained on 253,680 people, plus a urine-strip reader, a medicine checker, and a glucose log."]],
+    tour: [["يلا نبدأ الجولة! 🚶", "Let's start the tour! 🚶"], function () { startTour(); }],
+    calc: [["تمام! بوديك للاختبار: 14 سؤال في 3 خطوات، وتطلع نتيجتك في دقيقة.", "Sure! Taking you to the test: 14 questions in 3 steps, one minute."], GO("quiz")],
+    what_dm: [["السكري يعني إن السكر (الجلوكوز) في الدم يبقى مرتفع، لأن الجسم ما يفرز أنسولين كافي أو ما يستجيب له. الأنسولين هو المفتاح اللي يدخّل السكر للخلايا.", "Diabetes means blood glucose stays high because the body doesn't make enough insulin or doesn't respond to it. Insulin is the key that lets sugar into cells."]],
+    types: [["النوع الأول: المناعة تدمر خلايا بيتا، غالباً عند الأطفال، وما ينمنع. النوع الثاني: الجسم يقاوم الأنسولين، غالباً عند الكبار، ويمكن تأخيره أو منعه بالوزن والحركة — وهذا اللي يتوقعه نموذجنا.", "Type 1: the immune system destroys beta cells, usually in children, and can't be prevented. Type 2: the body resists insulin, mostly in adults, and can be delayed or prevented with weight and activity — that's what our model predicts."]],
+    symptoms: [["أشهر الأعراض: عطش شديد، كثرة التبول، نزول وزن بدون سبب، تعب، تشوش الرؤية، وبطء التئام الجروح. إذا عندك أكثر من عرض، راجع المركز الصحي لفحص الدم ⚕️", "Common symptoms: extreme thirst, frequent urination, unexplained weight loss, tiredness, blurred vision, slow-healing wounds. If you have several, get a blood test at your health centre ⚕️"]],
+    prevent: [["أهم 3 أشياء: نزّل 5–7% من وزنك إذا كان زايد، امشِ 150 دقيقة في الأسبوع (يعني 30 دقيقة × 5 أيام)، وقلل السكريات والرز الأبيض. جرّب «ماذا لو؟» في صفحة النتيجة وشوف الفرق بنفسك.", "Top 3: lose 5–7% of your weight if overweight, walk 150 minutes a week (30 min × 5 days), and cut sugary drinks and white rice. Try \"What if?\" on the result page to see the difference."]],
+    food: [["نصايحي: 3 تمرات بدل الصحن، الرز ربع الصحن والنص خضار، الكرك بدون سكر أو بنصه، والحلوى قطعة صغيرة بعد الأكل 🍽️", "My tips: 3 dates instead of a plateful, rice a quarter of the plate and half vegetables, karak without or with half sugar, and halwa a small piece after a meal 🍽️"]],
+    exercise: [["المشي 15–20 دقيقة بعد العشا يفرق كثير، لأن العضلات تسحب السكر من الدم. الهدف 150 دقيقة في الأسبوع 🚶", "A 15–20 minute walk after dinner helps a lot — active muscles pull sugar from the blood. Aim for 150 minutes a week 🚶"]],
+    ramadan: [["إذا خطرك مرتفع أو عندك سكري: افحص واستشر طبيبك قبل رمضان، افطر على ماي وتمرة، لا تأخر السحور، واكسر الصيام فوراً إذا السكر نزل تحت 70 أو طلع فوق 300.", "If your risk is high or you have diabetes: see your doctor before Ramadan, break your fast with water and a date, don't skip suhoor, and break the fast right away if sugar drops under 70 or goes over 300."]],
+    hypo: [["هبوط السكر (أقل من 70): طبّق قاعدة 15-15 — خذ 15 جرام سكر سريع (نص كوب عصير أو 3 ملاعق صغيرة سكر)، وأعد القياس بعد 15 دقيقة. إذا ما تحسن، أو صار في تشوش أو إغماء، اتصل بالإسعاف 9999 🚑", "Low sugar (under 70): use the 15-15 rule — take 15 g of fast sugar (half a cup of juice or 3 teaspoons of sugar) and recheck in 15 minutes. If it doesn't improve, or there's confusion or fainting, call 9999 🚑"]],
+    hyper: [["إذا السكر مرتفع: اشرب ماي، وخذ أدويتك كما وصفها طبيبك (لا تزيد الجرعة بنفسك)، وأعد القياس. إذا تكرر فوق 250، أو صاحبه قيء أو عطش شديد أو نفس سريع، راجع الطبيب أو الطوارئ فوراً ⚕️", "If sugar is high: drink water, take your medicines as prescribed (don't add extra), and recheck. If it stays over 250, or comes with vomiting, severe thirst or fast breathing, see a doctor or emergency right away ⚕️"]],
+    ranges: [["للشخص السليم: الصائم أقل من 100 mg/dL، وبعد الأكل بساعتين أقل من 140. ولمرضى السكري (ADA): قبل الأكل 80–130، وبعد الأكل بساعتين أقل من 180.", "Healthy: fasting under 100 mg/dL, 2 hours after a meal under 140. For people with diabetes (ADA): 80–130 before meals, under 180 two hours after."]],
+    a1c: [["التراكمي (HbA1c) يقيس متوسط السكر لآخر 2–3 أشهر: أقل من 5.7% طبيعي، 5.7–6.4% مقدمات سكري، و6.5% فوق سكري.", "HbA1c shows your average sugar over 2–3 months: under 5.7% normal, 5.7–6.4% prediabetes, 6.5% or more diabetes."]],
+    strip: [["شريط البول ما يتلون إلا إذا تعدى سكر الدم ~180 (العتبة الكلوية)، عشان كذا يكشف متأخر. صوّر الشريط في قارئ الشريط واضغط على مربع الجلوكوز 🧪", "A urine strip only changes once blood sugar passes ~180 (the kidney threshold), so it catches diabetes late. Photograph it in the strip reader and tap the glucose pad 🧪"], GO("strip")],
+    meds: [["اكتب اسم الدواء أو صوّر علبته، وأقولك تأثيره على السكر — وإذا سجّلت قراءتك، أربطها بحالتك. بس لا توقف أو تبدأ دواء بدون طبيبك 💊", "Type a medicine or photograph its box and I'll tell you its effect on sugar — and if you've logged a reading, I'll relate it to you. Never stop or start a medicine without your doctor 💊"], GO("meds")],
+    log: [["سجّل قراءة جهازك (الجلوكوميتر) ونوعها (صائم، بعد الأكل…)، وتطلع لك في رسم بياني مع تنبيهات الهبوط والارتفاع 📈", "Log your meter reading and its timing (fasting, after a meal…) and you'll see it on a chart with low/high alerts 📈"], GO("log")],
+    model: [["قلب الموقع شبكة عصبية (14 ← 32 ← 16 ← 1) دربها الفريق في Colab: AUC = 0.823 وتكشف 78.6% من المصابين. وأنا نفسي نموذج ثاني: مصنّف نصوص دربوه على 526 جملة عربي وإنجليزي عشان أفهم أسئلتك 🤖", "The site's core is a neural network (14 → 32 → 16 → 1) the team trained in Colab: AUC 0.823, catching 78.6% of cases. I'm another model: a text classifier trained on 526 Arabic and English sentences so I can understand you 🤖"], GO("about")],
+    privacy: [["كل شي يصير داخل جهازك: الحاسبة ما تحفظ إجاباتك ولا ترسلها، والسجل ينحفظ في متصفحك بس 🔒", "Everything happens on your device: the calculator doesn't save or send your answers, and the log stays in your browser 🔒"]],
+    insulin: [["الأنسولين هرمون تفرزه خلايا بيتا في البنكرياس، يفتح الخلايا عشان يدخلها السكر فينزل في الدم. مرضى النوع الأول يحتاجونه كإبر لأن أجسامهم ما تصنعه.", "Insulin is a hormone from the pancreas' beta cells; it opens cells so sugar can enter, lowering blood sugar. People with type 1 need it as injections because their bodies don't make it."]],
+    pancreas: [["في البنكرياس جزر لانغرهانس: خلايا بيتا تفرز الأنسولين (ينزّل السكر)، وخلايا ألفا تفرز الجلوكاجون (يرفعه). التوازن بينهم يخلي السكر ثابت 🔬", "The pancreas has islets of Langerhans: beta cells release insulin (lowers sugar), alpha cells release glucagon (raises it). Their balance keeps sugar steady 🔬"], GO("measure")],
+    kids: [["الحاسبة للكبار (18+)، لأن سكري الأطفال غالباً النوع الأول. إذا الطفل عطشان وايد ويروح الحمام كثير ونزل وزنه، وده لطبيب الأطفال اليوم 👶 — بس تقدر تتعلم معي في صفحة «كيف يُقاس السكر؟»", "The calculator is for adults (18+) because children's diabetes is usually type 1. If a child is very thirsty, urinates a lot and loses weight, see a paediatrician today 👶 — but you can learn with me on the \"How sugar is measured\" page."]],
+    emergency: [["🚨 هذي ممكن تكون حالة طارئة. اتصل بالإسعاف الحين على 9999، أو روح أقرب طوارئ. إذا الشخص واعي وسكره نازل، أعطه سكر سريع.", "🚨 This may be an emergency. Call 9999 now or go to the nearest emergency department. If the person is awake and their sugar is low, give fast sugar."]],
+    doctor: [["راجع الطبيب إذا: نتيجتك متوسطة أو مرتفعة، عندك أعراض، تحليلك في نطاق السكري، أو قراءاتك تتكرر فوق 250 أو تحت 70. الفحص بسيط في أي مركز صحي ⚕️", "See a doctor if: your result is moderate or high, you have symptoms, a lab result is in the diabetes range, or readings keep going over 250 or under 70. The test is simple at any health centre ⚕️"]],
+    team: [["الموقع سواه فريق من الطلاب لمسابقة العناية الصحية، وتلقاهم في صفحة «عن النموذج» 🎓", "The site was built by a student team for a healthcare competition — see the About page 🎓"], GO("about")]
+  };
+  function dynResult() {
+    var s = window.GR_STATE;
+    if (!s) return [["ما سويت الاختبار لين الحين. تبغى نبدأ؟ 14 سؤال بس.", "You haven't taken the test yet. Shall we? Only 14 questions."], GO("quiz")];
+    var lv = tr({ low: ["منخفض", "low"], mid: ["متوسط", "moderate"], high: ["مرتفع", "high"] }[s.lv]);
+    var f = s.factors.length ? s.factors.join(tr(["، ", ", "])) : tr(["ما فيه عامل واضح", "no clear factor"]);
+    return [["مؤشرك " + Math.round(s.p) + "% — خطر " + lv + ". أكثر شي رفعه: " + f + ". جرّب «ماذا لو؟» وشوف كيف ينزل. وتذكّر: المؤشر تقدير، والقرار لفحص الدم ⚕️", "Your index is " + Math.round(s.p) + "% — " + lv + " risk. What raised it most: " + f + ". Try \"What if?\" to see it drop. Remember: it's an estimate; a blood test decides ⚕️"]];
+  }
+  function dynReading() {
+    var log = []; try { log = JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) {}
+    if (!log.length) return [["ما سجلت أي قراءة لين الحين. سجّل قراءة جهازك وأعلق لك عليها.", "No readings yet. Log one and I'll comment on it."], GO("log")];
+    var v = log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }).v;
+    return v < 70 ? numAnswer(v) : v > 180 ? numAnswer(v) : [["آخر قراءة " + v + " mg/dL — في النطاق 👍 كمل على كذا.", "Your last reading is " + v + " mg/dL — in range 👍 keep it up."]];
+  }
+  function numAnswer(v) {
+    if (v < 54) return [["🚨 " + v + " هبوط شديد! خذ 15 جرام سكر سريع الحين، وإذا في تشوش أو إغماء اتصل 9999.", "🚨 " + v + " is a severe low! Take 15 g of fast sugar now; if confused or fainting, call 9999."]];
+    if (v < 70) return [[v + " يعتبر هبوط. " + A.hypo[0][0], v + " is low. " + A.hypo[0][1]]];
+    if (v > 250) return [[v + " مرتفع وايد. " + A.hyper[0][0], v + " is very high. " + A.hyper[0][1]]];
+    if (v > 180) return [[v + " مرتفع شوي. اشرب ماي وامشِ شوي إذا تقدر، وأعد القياس. وإذا تكرر، كلّم طبيبك ⚕️", v + " is a bit high. Drink water, walk a little if you can, and recheck. If it keeps happening, talk to your doctor ⚕️"]];
+    return [[v + " في النطاق الطبيعي غالباً 👍 " + A.ranges[0][0], v + " is usually in range 👍 " + A.ranges[0][1]]];
+  }
+
+  /* ---------- the trained model (must match sklearn char_wb 2–5, sublinear tf, l2) ---------- */
+  function norm(s) { return String(s).toLowerCase().replace(/[ً-ٟـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^a-z0-9؀-ۿ ]/g, " ").replace(/\s+/g, " ").trim(); }
+  function grams(t) { var out = []; t.split(" ").forEach(function (w) { if (!w) return; w = " " + w + " ";
+    for (var n = 2; n <= 5; n++) { var off = 0; out.push(w.slice(off, off + n)); while (off + n < w.length) { off++; out.push(w.slice(off, off + n)); } } }); return out; }
+  function classify(q) {
+    var cnt = {}, z = CM.b.slice(), nrm = 0, vals = {};
+    grams(norm(q)).forEach(function (g) { if (CM.w[g] !== undefined) cnt[g] = (cnt[g] || 0) + 1; });
+    Object.keys(cnt).forEach(function (g) { var e = CM.w[g], idf = typeof e === "number" ? e : e[0]; vals[g] = (1 + Math.log(cnt[g])) * idf; nrm += vals[g] * vals[g]; });
+    nrm = Math.sqrt(nrm) || 1;
+    Object.keys(vals).forEach(function (g) { var e = CM.w[g]; if (typeof e !== "number") Object.keys(e[1]).forEach(function (i) { z[+i] += e[1][i] * vals[g] / nrm; }); });
+    var m = Math.max.apply(null, z), ex = z.map(function (v) { return Math.exp(v - m); }), s = ex.reduce(function (a, b) { return a + b; }, 0), i = ex.indexOf(Math.max.apply(null, ex));
+    return { intent: CM.classes[i], p: ex[i] / s, known: Object.keys(cnt).length };
+  }
+  var EMERG = /اغماء|إغماء|غيبوب|فاقد الوعي|ما يرد|الم (في )?الصدر|ألم (في )?الصدر|ضيق (في )?التنفس|ما يتنفس|تشنج|اسعاف|إسعاف|chest pain|faint|unconscious|not breathing|can'?t breathe|seizure|ambulance|emergency/i;
+  function reply(q) {
+    if (EMERG.test(q)) return { a: A.emergency, why: "safety rule" };
+    var num = q.match(/(\d{2,3})/), sugarWord = /سكر|قراء|reading|sugar|glucose|mg/i.test(q);
+    if (num && sugarWord && +num[1] >= 20 && +num[1] <= 600) return { a: numAnswer(+num[1]), why: "number rule" };
+    var c = classify(q);
+    if (c.known === 0 || c.p < 0.25) return { a: null, c: c };
+    var a = c.intent === "my_result" ? dynResult() : c.intent === "my_reading" ? dynReading() : A[c.intent];
+    return { a: a, c: c };
+  }
+
+  /* ---------- UI ---------- */
+  var CHIPS = [["احسب خطري", "Check my risk"], ["وش أعراض السكري؟", "Symptoms?"], ["السكر نازل وش أسوي؟", "My sugar is low"], ["اشرح نتيجتي", "Explain my result"], ["جولة في الموقع", "Tour"]];
+  function build() {
+    var el = document.createElement("div"); el.id = "salem";
+    el.innerHTML = '<div class="salem-bubble" id="sBubble" hidden></div><button class="salem-btn" id="sBtn" aria-label="Abdulmalik">' + sprite() + '</button>' +
+      '<div class="salem-panel" id="sPanel" hidden><div class="salem-head"><div class="salem-mini">' + sprite() + '</div><div><b>' + tr(["عبدالملك — ممرض GlucoRisk", "Abdulmalik — GlucoRisk nurse"]) + '</b><div class="small" style="color:#fff;opacity:.85">' + tr(["مساعد ذكي مدرَّب · يشتغل بدون إنترنت", "Trained assistant · works offline"]) + '</div></div><button id="sClose" aria-label="close">✕</button></div>' +
+      '<div class="salem-msgs" id="sMsgs"></div><div class="salem-chips" id="sChips"></div><form class="salem-in" id="sForm"><input id="sIn" autocomplete="off" placeholder="' + tr(["اكتب سؤالك…", "Ask me something…"]) + '"><button class="btn sm">' + tr(["أرسل", "Send"]) + "</button></form></div>";
+    document.body.appendChild(el);
+    $("#sBtn").onclick = function () { var p = $("#sPanel"); p.hidden = !p.hidden; hideBubble(); if (!p.hidden) { if (!$("#sMsgs").children.length) say(A.greet[0]); $("#sIn").focus(); } };
+    $("#sClose").onclick = function () { $("#sPanel").hidden = true; };
+    $("#sChips").innerHTML = CHIPS.map(function (c) { return '<button type="button">' + tr(c) + "</button>"; }).join("");
+    Array.prototype.forEach.call($("#sChips").children, function (b) { b.onclick = function () { ask(b.textContent); }; });
+    $("#sForm").onsubmit = function (e) { e.preventDefault(); var v = $("#sIn").value.trim(); if (v) { ask(v); $("#sIn").value = ""; } };
+  }
+  function talk(ms) { var s = $("#salem"); s.classList.add("talking"); clearTimeout(talk.t); talk.t = setTimeout(function () { s.classList.remove("talking"); }, ms || 1600); }
+  function add(html, who) { var m = document.createElement("div"); m.className = "salem-m " + who; m.innerHTML = html; $("#sMsgs").appendChild(m); $("#sMsgs").scrollTop = 1e6; }
+  function say(pair, meta) { add(esc(tr(pair)) + (meta ? '<div class="salem-meta">' + meta + "</div>" : ""), "bot"); talk(Math.min(4000, 40 * tr(pair).length)); }
+  function ask(q) {
+    add(esc(q), "me"); var r = reply(q);
+    setTimeout(function () {
+      if (!r.a) { say(["ما فهمت عليك تماماً 🤔 جرّب تسألني بطريقة ثانية، أو اختر من الأزرار تحت. وللأسئلة عن حالتك الخاصة، الأفضل تسأل طبيبك ⚕️", "I didn't quite get that 🤔 Try asking another way or pick a button below. For questions about your own case, it's best to ask your doctor ⚕️"], r.c ? "AI: " + r.c.intent + " · " + Math.round(r.c.p * 100) + "% — " + tr(["ثقة منخفضة", "low confidence"]) : ""); return; }
+      say(r.a[0], r.c ? "AI: " + r.c.intent + " · " + Math.round(r.c.p * 100) + "%" : r.why);
+      if (r.a[1]) setTimeout(r.a[1], 900);
+    }, 350);
+  }
+  function bubble(html, buttons) {
+    var b = $("#sBubble"); b.hidden = false; b.innerHTML = html + (buttons ? '<div class="salem-bb">' + buttons + "</div>" : ""); talk(2500); return b;
+  }
+  function hideBubble() { $("#sBubble").hidden = true; document.querySelectorAll(".tour-hl").forEach(function (e) { e.classList.remove("tour-hl"); }); }
+
+  /* ---------- guided tour ---------- */
+  var STEPS = [
+    [null, ["أهلاً! أنا عبدالملك 👨‍⚕️ بوريك الموقع في دقيقة.", "Hi! I'm Abdulmalik 👨‍⚕️ Let me show you the site in a minute."]],
+    ["quiz", ["هنا «احسب خطرك»: 14 سؤال، والذكاء الاصطناعي يقولك خطر إصابتك بالسكري ويشرح ليش.", "\"Risk test\": 14 questions, and the AI tells you your diabetes risk and why."]],
+    ["measure", ["هنا تتعلم كيف ينقاس السكر، وتحرك سكر الدم وتشوف شريط البول يتلون فوق 180.", "Here you learn how sugar is measured — move blood sugar and watch the urine strip change above 180."]],
+    ["strip", ["صوّر شريط البول، وأنا أقرأ لون مربع الجلوكوز.", "Photograph a urine strip and I'll read the glucose pad."]],
+    ["meds", ["اكتب اسم أي دواء أو صوّر علبته، وأقولك تأثيره على السكر.", "Type any medicine or photograph its box and I'll tell you its effect on sugar."]],
+    ["log", ["سجّل قراءات جهاز السكر وشوفها في رسم بياني.", "Log your glucose-meter readings and see them on a chart."]],
+    ["about", ["وهنا كيف دربنا النموذج ودقته ومصادرنا.", "And here's how we trained the model, its accuracy, and our sources."]],
+    [null, ["وإذا احتجتني، اضغط عليّ واسألني أي سؤال 💬 نبدأ بالاختبار؟", "If you need me, tap me and ask anything 💬 Shall we start the test?"]]];
+  function startTour(i) {
+    i = i || 0; hideBubble(); $("#sPanel").hidden = true; if (location.hash !== "#home" && location.hash) location.hash = "home";
+    var st = STEPS[i], last = i === STEPS.length - 1;
+    if (st[0]) { var a = document.querySelector('#nav a[data-p="' + st[0] + '"]'); if (a) a.classList.add("tour-hl"); if (window.innerWidth <= 900) $("#nav").classList.add("open"); }
+    var btns = (last ? '<button class="btn sm" id="tGo">' + tr(["ابدأ الاختبار", "Start the test"]) + "</button>" : '<button class="btn sm" id="tNext">' + tr(["التالي", "Next"]) + " (" + (i + 1) + "/" + STEPS.length + ")</button>") +
+      ' <button class="lang" id="tSkip">' + tr(["إنهاء", "Close"]) + "</button>";
+    bubble("<b>" + esc(tr(st[1])) + "</b>", btns);
+    $("#salem").classList.add("wave"); setTimeout(function () { $("#salem").classList.remove("wave"); }, 1200);
+    if ($("#tNext")) $("#tNext").onclick = function () { startTour(i + 1); };
+    if ($("#tGo")) $("#tGo").onclick = function () { hideBubble(); $("#nav").classList.remove("open"); location.hash = "quiz"; };
+    $("#tSkip").onclick = function () { hideBubble(); $("#nav").classList.remove("open"); };
+    try { localStorage.setItem("gr_tour", "1"); } catch (e) {}
+  }
+  window.SALEM = { tour: startTour, rebuild: function () { var o = $("#salem"); if (o) o.remove(); build(); } };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    build();
+    var seen = false; try { seen = localStorage.getItem("gr_tour") === "1"; } catch (e) {}
+    setTimeout(function () {
+      if (!seen) bubble("<b>" + esc(tr(["هلا! أنا عبدالملك، ممرض GlucoRisk 👋 أول مرة هنا؟", "Hi! I'm Abdulmalik, GlucoRisk's nurse 👋 First time here?"])) + "</b>",
+        '<button class="btn sm" id="tStart">' + tr(["خذني جولة", "Show me around"]) + '</button> <button class="lang" id="tLater">' + tr(["لاحقاً", "Later"]) + "</button>");
+      if ($("#tStart")) { $("#tStart").onclick = function () { startTour(0); }; $("#tLater").onclick = function () { hideBubble(); try { localStorage.setItem("gr_tour", "1"); } catch (e) {} }; }
+    }, 1400);
+    var g = document.getElementById("langBtn"); document.addEventListener("click", function (e) { if (e.target && e.target.id === "langBtn") setTimeout(window.SALEM.rebuild, 50); });
+  });
+})();

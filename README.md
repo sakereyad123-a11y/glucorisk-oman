@@ -12,6 +12,7 @@ Half of the people with diabetes in Oman don't know they have it (IDF Diabetes A
 | Image model (Teachable Machine) | Reads the glucose pad of a urine strip (plus colour matching in CIELAB) | Trained by our team |
 | Image model (Teachable Machine) | Recognises medicine boxes | Trained by our team |
 | OCR (Tesseract.js) | Reads the medicine name printed on a box | Pre-trained model |
+| "Abdulmalik" chatbot (text classifier) | Pixel-art nurse that understands questions in Gulf Arabic, MSA and English (29 intents) and gives a guided tour | Trained by our team: char n-gram TF-IDF + logistic regression on 526 sentences — see `notebook/train_chatbot.py` |
 
 ## Results (test set: 50,736 people never seen in training)
 | Model | AUC | Recall | Precision | Accuracy |

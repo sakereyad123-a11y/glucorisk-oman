@@ -162,3 +162,39 @@ th{background:var(--red-50);color:var(--red-deep)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media print{header,nav,.disclaimer,.noprint,.btn{display:none!important}.page{display:none!important}.page.active{display:block!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+
+/* ---------- Salem, the pixel-art nurse ---------- */
+#salem{position:fixed;bottom:16px;inset-inline-start:16px;z-index:50;font-family:inherit}
+.salem-btn{width:78px;height:96px;border:none;background:none;cursor:pointer;padding:0;filter:drop-shadow(0 4px 6px rgba(80,19,19,.25));animation:bob 2.4s ease-in-out infinite}
+.salem-btn:hover{transform:scale(1.06)}
+.salem-svg{width:100%;height:100%;image-rendering:pixelated}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.salem-svg .eye{animation:blink 4s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.salem-svg .mouth-open{opacity:0}
+#salem.talking .salem-svg .mouth-open{animation:talk .28s steps(2) infinite}
+@keyframes talk{0%{opacity:0}50%{opacity:1}}
+#salem.wave .salem-btn{animation:wave .4s ease-in-out 3}
+@keyframes wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-10deg)}}
+.salem-bubble{position:absolute;bottom:104px;inset-inline-start:0;width:min(300px,80vw);background:#fff;border:2px solid var(--red);border-radius:16px;padding:12px 14px;font-size:15px;box-shadow:var(--shadow);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.salem-bubble:after{content:"";position:absolute;bottom:-10px;inset-inline-start:30px;border:10px solid transparent;border-top-color:var(--red);border-bottom:0}
+.salem-bb{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+@keyframes pop{from{opacity:0;transform:scale(.8) translateY(10px)}to{opacity:1;transform:none}}
+.salem-panel{position:absolute;bottom:104px;inset-inline-start:0;width:min(360px,92vw);height:min(500px,70vh);background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px rgba(80,19,19,.18);display:flex;flex-direction:column;overflow:hidden;animation:pop .3s ease}
+.salem-panel[hidden],.salem-bubble[hidden]{display:none}
+.salem-head{background:var(--red);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 12px}
+.salem-head b{color:#fff}
+.salem-head button{margin-inline-start:auto;background:none;border:none;color:#fff;font-size:18px;cursor:pointer}
+.salem-mini{width:34px;height:42px;background:#fff;border-radius:8px;padding:2px}
+.salem-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--bg2)}
+.salem-m{max-width:85%;padding:8px 12px;border-radius:14px;font-size:15px;line-height:1.6;animation:pop .25s ease}
+.salem-m.bot{background:#fff;border:1px solid var(--line);align-self:flex-start}
+.salem-m.me{background:var(--red);color:#fff;align-self:flex-end}
+.salem-meta{font-size:11px;color:var(--soft);margin-top:4px;direction:ltr;text-align:start}
+.salem-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;border-top:1px solid var(--line)}
+.salem-chips button{flex:none;font-family:inherit;font-size:13px;border:1.5px solid var(--red-100);background:#fff;color:var(--red);border-radius:16px;padding:4px 10px;cursor:pointer}
+.salem-in{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
+.salem-in input{flex:1;max-width:none}
+nav a.tour-hl{background:var(--red-50);color:var(--red);box-shadow:0 0 0 3px var(--red);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(163,45,45,.25)}}
+@media print{#salem{display:none}}
