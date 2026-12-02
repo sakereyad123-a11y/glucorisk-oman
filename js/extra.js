@@ -12,7 +12,7 @@
     "Extract every test result you can clearly read that relates to diabetes or metabolic health (e.g. HbA1c, fasting glucose, random glucose, 2-hour OGTT, cholesterol total, LDL, HDL, triglycerides, creatinine, eGFR, urine glucose, urine albumin). " +
     "Use ADA 2026 thresholds for glucose tests: fasting glucose normal <100 mg/dL (5.6 mmol/L), prediabetes 100-125, diabetes >=126; HbA1c normal <5.7%, prediabetes 5.7-6.4, diabetes >=6.5; 2-h OGTT normal <140, prediabetes 140-199, diabetes >=200. For other tests use the reference range printed on the report. " +
     "Do NOT guess values you cannot read. Ignore names, ID numbers and any personal data. " +
-    "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null}. " +
+    "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null,\"chol_total\":number|null,\"ldl\":number|null,\"hdl\":number|null,\"tg\":number|null,\"lipid_unit\":\"mg/dL\"|\"mmol/L\"|null}. " +
     "Never diagnose; say results should be discussed with a doctor. If the image is not a lab report, set readable=false.";
   function gem(b64, prompt) {
     var models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"], last = "";
@@ -66,7 +66,10 @@
       return '<tr><td><b class="ltr">' + esc(x.name) + '</b><div class="small">' + esc(L() ? x.en : x.ar) + '</div></td><td class="ltr">' + esc(x.value) + " " + esc(x.unit) + '</td><td><span class="pill ' + p[0] + '">' + p[1 + L()] + "</span></td></tr>"; }).join("") + "</table></div>";
     h += '<div class="alert ' + (o.see_doctor ? "doc" : "green") + ' mt">' + (o.see_doctor ? "<b>⚕ " + t(["يُفضَّل مراجعة الطبيب", "We recommend seeing a doctor"]) + "</b>" : "") + esc(L() ? o.summary_en : o.summary_ar) + "</div>";
     if (o.hba1c || o.fasting_mgdl) h += '<button class="btn mt" id="luse">➜ ' + t(["استخدم نتيجتي في حاسبة الخطر", "Use my results in the risk test"]) + "</button>";
+    if (o.chol_total || o.hdl || o.tg) h += ' <button class="btn ghost mt" id="lai">🔬 ' + t(["توقع حالتي بعد سنة بنموذجنا", "Predict my next year with our model"]) + "</button>";
     $("#lres").innerHTML = h;
+    if ($("#lai")) $("#lai").onclick = function () { var mm = o.lipid_unit === "mmol/L", k = mm ? 38.67 : 1, r = function (v, f) { return v ? Math.round(v * f) : null; };
+      window.GR_LABAI_FILL({ tc: r(o.chol_total, k), ldl: r(o.ldl, k), hdl: r(o.hdl, k), tg: r(o.tg, mm ? 88.57 : 1), fpg: o.fasting_mgdl || null }); };
     if ($("#luse")) $("#luse").onclick = function () { if (window.GR) window.GR.setLabs({ a1c: o.hba1c || "", fpg: o.fasting_mgdl || "", unit: "mg" }); location.hash = "quiz"; };
   }
 

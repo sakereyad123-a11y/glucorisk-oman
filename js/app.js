@@ -8,7 +8,7 @@
   function T(k) { var v = window.STR[k]; return v ? v[L] : k; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(n, d) { return Number(n).toLocaleString(L ? "en-US" : "en-US", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
-  var PAGES = ["home", "quiz", "labs", "sos", "measure", "strip", "meds", "log", "about"];
+  var PAGES = ["home", "quiz", "labs", "labai", "sos", "measure", "strip", "meds", "log", "about"];
 
   /* ---------------- header & routing ---------------- */
   function renderHeader() {
@@ -89,8 +89,8 @@
     return s + "</svg>";
   }
   function renderHome() {
-    var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
-    var icons = { quiz: "❤", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
+    var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["labai", "ti-flask", "f_labai"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
+    var icons = { labai: "🔬", quiz: "❤", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
     $("#p-home").innerHTML =
       '<div class="hero"><div class="wrap hero-grid"><div class="reveal"><h1>' + T("hero_title") + '</h1><p class="lead">' + T("hero_lead") + '</p><a class="btn" href="#quiz">' + T("hero_cta") + '</a> <a class="btn ghost" href="#measure">' + T("hero_cta2") + '</a></div>' +
       '<div class="hero-img reveal" id="heroImg"><img class="logo-big" src="assets/logo.svg" alt="GlucoRisk Oman logo"></div></div></div>' +
@@ -667,7 +667,7 @@
 
   /* ---------------- boot ---------------- */
   window.GR = { T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
-  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); renderAbout(); }
+  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderLabAI) window.renderLabAI(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };
     applyLang(); renderAll(); route();

@@ -203,7 +203,8 @@ window.STR = {
   ai_in:["إجاباتك","Your answers"], ai_out:["مؤشر الخطر","Risk index"],
   ai_models:["5 نماذج ذكاء اصطناعي في موقع واحد","5 AI models in one site"],
   intro_skip:["تخطي","Skip"], intro_hi:["أهلاً في GlucoRisk Oman!","Welcome to GlucoRisk Oman!"],
-  nav_labs:["اقرأ تحليلك","Read my lab report"], nav_sos:["🆘 سكري نازل","🆘 Low sugar"],
+  nav_labs:["اقرأ تحليلك","Read my lab report"], nav_labai:["مختبر الذكاء","Lab AI"],
+  f_labai:["مختبر الذكاء الاصطناعي","Lab AI"], f_labai_t:["نموذجين دربناهم: هل عندي سكري؟ وكيف حالتي بعد سنة؟","Two models we trained: do I have diabetes? and my condition in a year"], nav_sos:["🆘 سكري نازل","🆘 Low sugar"],
   md_why:["لماذا؟","Why?"], md_src:["المصدر","Source"], md_list:["أمثلة من القاعدة","Examples in the database"],
 
   // log

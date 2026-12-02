@@ -12,6 +12,8 @@
 |---|---|---|---|
 | شبكة عصبية لتقدير خطر السكري (Keras, 14→32→16→1) | CDC Diabetes Health Indicators — UCI #891 (BRFSS 2015)، **253,680 بالغ** | AUC **0.823** · Recall **78.6%** · Accuracy 72% (على بيانات اختبار ما شافها النموذج) | [notebook/train.ipynb](notebook/train.ipynb) |
 | عبدالملك — الممرض الذكي (TF-IDF + Logistic Regression) | **526 جملة كتبناها بأنفسنا** (عربي خليجي + فصحى + إنجليزي) في 29 موضوع، وُسّعت إلى **2,402** مثال | دقة 66% (3-fold CV)، والأسئلة الغامضة تروح لـ Gemini | [notebook/train_chatbot.py](notebook/train_chatbot.py) · [data/chatbot_training_sentences.csv](data/chatbot_training_sentences.csv) |
+| 🔬 مختبر الذكاء — النموذج الأول: تقدير السكري من أرقام التحليل (Logistic Regression، تفوّق على شبكة عصبية 6→12→8→1 في المقارنة) | Pima Indians Diabetes Database (NIDDK)، **768 شخص** | AUC **0.81** · Recall **76%** · CV AUC 0.85 | [notebook/train_lab_models.py](notebook/train_lab_models.py) · [data/pima_diabetes.csv](data/pima_diabetes.csv) |
+| 🔬 مختبر الذكاء — النموذج الثاني: توقع تطور السكري بعد سنة (Ridge Regression، قارنّاه بشبكة عصبية 10→8→1) | Efron et al. 2004, *Annals of Statistics* — **442 مريض سكري** تابعوهم سنة | R² **0.45** · يميّز التطور السريع بـ AUC **0.84** | [notebook/train_lab_models.py](notebook/train_lab_models.py) · [data/efron_diabetes_progression.csv](data/efron_diabetes_progression.csv) |
 
 - رسومات التدريب: [assets/figures](assets/figures) (استكشاف البيانات، منحنيات التدريب، ROC، مصفوفة الالتباس، أهم العوامل، تدريب عبدالملك).
 - الأوزان المدربة مصدّرة إلى `js/model.js` و `js/chat_model.js` وتشتغل داخل المتصفح بدون سيرفر.
@@ -26,6 +28,8 @@
 ## 3. المصادر | Sources
 
 **البيانات والإحصاءات**
+- Pima Indians Diabetes Database (NIDDK) — Smith et al. 1988, via https://github.com/npradaschnor/Pima-Indians-Diabetes-Dataset
+- Efron B, Hastie T, Johnstone I, Tibshirani R. Least Angle Regression. Annals of Statistics 2004 — https://doi.org/10.1214/009053604000000067
 - CDC Diabetes Health Indicators — https://archive.ics.uci.edu/dataset/891
 - IDF Diabetes Atlas — Oman — https://diabetesatlas.org/data-by-location/country/oman/
 - PMC12690183 — https://pmc.ncbi.nlm.nih.gov/articles/PMC12690183/
@@ -66,6 +70,7 @@
 | `js/model.js` | الشبكة العصبية المدربة |
 | `js/app.js` | الاختبار، النتيجة، "ماذا لو؟"، فاحص الأدوية، السجل، صفحة عن المشروع |
 | `js/extra.js` | قارئ التحاليل، قارئ جهاز السكر، دليل SOS |
+| `js/lab_models.js` + `js/labai.js` | مختبر الذكاء: النموذجين المدربين + الصفحة |
 | `js/chat_model.js` + `js/chat.js` | عبدالملك: النموذج المدرب + الشخصية والحركات |
 | `server/gemini_proxy.gs` | بروكسي سري يحمي مفتاح Gemini |
 
