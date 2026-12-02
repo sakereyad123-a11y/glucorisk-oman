@@ -7,6 +7,6 @@
 //   https://sakereyad123-a11y.github.io/glucorisk-oman/#gkey=YOUR_KEY
 // The key is saved only in that browser (the part after # is never sent to any server).
 window.GR_CONFIG = {
-  GEMINI_KEY: "",
+  GEMINI_KEY: "AIzaSyCLrmbsm7P4x0auXeDakKlvEcK7I1etAV0",
   GEMINI_MODELS: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"]
 };
