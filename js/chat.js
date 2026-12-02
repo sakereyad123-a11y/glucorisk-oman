@@ -16,15 +16,48 @@
     "...ORRRWWRRRO...", "..ORRRRGWRRRRO..", ".OSORRRRGRRROSO.", ".OSORRRRGRRROSO.",
     ".OOORRRRGGRROOO.", "....OPPPPPPO....", "....OPPOOPPO....", "....OKKO.OKKO..."];
   var PAL = { O: "#2c2c2a", H: "#3b2416", S: "#e8b48a", E: "#2c2c2a", W: "#ffffff", R: "#A32D2D", B: "#F09595", M: "#791F1F", G: "#b4b2a9", P: "#444441", K: "#2c2c2a" };
+  var LEGS = {
+    stand: ["....OPPPPPPO....", "....OPPOOPPO....", "....OKKO.OKKO..."],
+    run1: ["....OPPPPPPO....", "...OPPO..OPPO...", "..OKKO....OKKO.."],
+    run2: ["....OPPPPPPO....", ".....OPPPPO.....", ".....OKKOKKO...."] };
+  var ARM_DOWN = [[13, 14, "S"], [13, 15, "S"], [14, 14, "O"], [14, 15, "O"], [14, 16, "O"], [13, 16, "O"]];
+  var ARM_UP = [[13, 13, "S"], [13, 12, "O"], [14, 12, "S"], [14, 11, "S"], [15, 11, "O"], [14, 10, "S"], [15, 10, "S"], [15, 9, "S"], [14, 9, "O"], [13, 11, "O"]];
+  function px(x, y, c, cls) { return '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + PAL[c] + '"' + (cls ? ' class="' + cls + '"' : "") + "/>"; }
   function sprite() {
-    var s = '<svg class="salem-svg" viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true">';
-    ART.forEach(function (row, y) {
+    var s = '<svg class="salem-svg" viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true"><g class="body">';
+    ART.slice(0, 17).forEach(function (row, y) {
       row = (row + "................").slice(0, 16);
-      for (var x = 0; x < 16; x++) { var c = row[x]; if (c === ".") continue;
-        s += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + PAL[c] + '"' + (c === "E" ? ' class="eye"' : c === "M" ? ' class="mouth"' : "") + "/>"; }
+      for (var x = 0; x < 16; x++) { var c = row[x]; if (c === "." || (x >= 13 && y >= 14)) continue;
+        s += px(x, y, c, c === "E" ? "eye" : c === "M" ? "mouth" : ""); }
     });
-    return s + '<rect class="mouth-open" x="7" y="9" width="2" height="1.6" fill="#501313"/></svg>';
+    s += '<rect class="mouth-open" x="7" y="9" width="2" height="1.6" fill="#501313"/></g>';
+    s += '<g class="arm-down">' + ARM_DOWN.map(function (a) { return px(a[0], a[1], a[2]); }).join("") + "</g>";
+    s += '<g class="arm-up">' + ARM_UP.map(function (a) { return px(a[0], a[1], a[2]); }).join("") + "</g>";
+    Object.keys(LEGS).forEach(function (k) { s += '<g class="legs legs-' + k + '">'; LEGS[k].forEach(function (row, dy) { for (var x = 0; x < 16; x++) if (row[x] !== ".") s += px(x, 17 + dy, row[x]); }); s += "</g>"; });
+    return s + "</svg>";
   }
+
+  /* ---------- retro sound effects (generated, no audio files) ---------- */
+  var SND = { on: true, ctx: null };
+  try { SND.on = localStorage.getItem("gr_sound") !== "0"; } catch (e) {}
+  function actx() { if (!SND.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; SND.ctx = new C(); } if (SND.ctx.state === "suspended") SND.ctx.resume(); return SND.ctx; }
+  function tone(freq, dur, type, vol, delay, slideTo) {
+    if (!SND.on) return; var c = actx(); if (!c) return; var t = c.currentTime + (delay || 0);
+    var o = c.createOscillator(), g = c.createGain(); o.type = type || "square"; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol || .05, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + .02);
+  }
+  var SFX = {
+    blip: function () { tone(520 + Math.random() * 160, .045, "square", .035); },
+    hello: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, .12, "square", .045, i * .09); }); },
+    pop: function () { tone(300, .08, "sine", .08, 0, 700); },
+    jump: function () { tone(330, .18, "square", .045, 0, 880); },
+    step: function () { tone(140, .03, "triangle", .03); },
+    alert: function () { [0, .25, .5].forEach(function (d) { tone(880, .18, "sawtooth", .04, d); tone(660, .18, "sawtooth", .04, d + .12); }); },
+    happy: function () { [784, 988, 1175].forEach(function (f, i) { tone(f, .1, "triangle", .06, i * .08); }); }
+  };
+  window.addEventListener("pointerdown", function () { if (SND.on) actx(); }, { once: true });
 
   /* ---------- answers ---------- */
   var GO = function (p) { return function () { location.hash = p; }; };
@@ -107,18 +140,28 @@
   function build() {
     var el = document.createElement("div"); el.id = "salem";
     el.innerHTML = '<div class="salem-bubble" id="sBubble" hidden></div><button class="salem-btn" id="sBtn" aria-label="Abdulmalik">' + sprite() + '</button>' +
-      '<div class="salem-panel" id="sPanel" hidden><div class="salem-head"><div class="salem-mini">' + sprite() + '</div><div><b>' + tr(["عبدالملك — ممرض GlucoRisk", "Abdulmalik — GlucoRisk nurse"]) + '</b><div class="small" style="color:#fff;opacity:.85">' + tr(["مساعد ذكي مدرَّب · يشتغل بدون إنترنت", "Trained assistant · works offline"]) + '</div></div><button id="sClose" aria-label="close">✕</button></div>' +
+      '<div class="salem-panel" id="sPanel" hidden><div class="salem-head"><div class="salem-mini">' + sprite() + '</div><div><b>' + tr(["عبدالملك — ممرض GlucoRisk", "Abdulmalik — GlucoRisk nurse"]) + '</b><div class="small" style="color:#fff;opacity:.85">' + tr(["مساعد ذكي مدرَّب · يشتغل بدون إنترنت", "Trained assistant · works offline"]) + '</div></div><button id="sMute" aria-label="sound">' + (SND.on ? "🔊" : "🔇") + '</button><button id="sClose" aria-label="close">✕</button></div>' +
       '<div class="salem-msgs" id="sMsgs"></div><div class="salem-chips" id="sChips"></div><form class="salem-in" id="sForm"><input id="sIn" autocomplete="off" placeholder="' + tr(["اكتب سؤالك…", "Ask me something…"]) + '"><button class="btn sm">' + tr(["أرسل", "Send"]) + "</button></form></div>";
     document.body.appendChild(el);
-    $("#sBtn").onclick = function () { var p = $("#sPanel"); p.hidden = !p.hidden; hideBubble(); if (!p.hidden) { if (!$("#sMsgs").children.length) say(A.greet[0]); $("#sIn").focus(); } };
+    $("#sBtn").onclick = function () { var p = $("#sPanel"); p.hidden = !p.hidden; hideBubble(); SFX.pop(); act("jump"); if (!p.hidden) { if (!$("#sMsgs").children.length) say(A.greet[0]); $("#sIn").focus(); } };
     $("#sClose").onclick = function () { $("#sPanel").hidden = true; };
+    $("#sMute").onclick = function () { SND.on = !SND.on; this.textContent = SND.on ? "🔊" : "🔇"; try { localStorage.setItem("gr_sound", SND.on ? "1" : "0"); } catch (e) {} if (SND.on) SFX.pop(); };
+    initMotion();
     $("#sChips").innerHTML = CHIPS.map(function (c) { return '<button type="button">' + tr(c) + "</button>"; }).join("");
     Array.prototype.forEach.call($("#sChips").children, function (b) { b.onclick = function () { ask(b.textContent); }; });
     $("#sForm").onsubmit = function (e) { e.preventDefault(); var v = $("#sIn").value.trim(); if (v) { ask(v); $("#sIn").value = ""; } };
   }
   function talk(ms) { var s = $("#salem"); s.classList.add("talking"); clearTimeout(talk.t); talk.t = setTimeout(function () { s.classList.remove("talking"); }, ms || 1600); }
   function add(html, who) { var m = document.createElement("div"); m.className = "salem-m " + who; m.innerHTML = html; $("#sMsgs").appendChild(m); $("#sMsgs").scrollTop = 1e6; }
-  function say(pair, meta) { add(esc(tr(pair)) + (meta ? '<div class="salem-meta">' + meta + "</div>" : ""), "bot"); talk(Math.min(4000, 40 * tr(pair).length)); }
+  function say(pair, meta) {
+    var txt = tr(pair), m = document.createElement("div"), i = 0; m.className = "salem-m bot"; $("#sMsgs").appendChild(m);
+    if (/🚨/.test(txt)) { SFX.alert(); act("shake"); }
+    talk(Math.min(5000, 22 * txt.length + 400));
+    (function type() {
+      i = Math.min(txt.length, i + 2); m.textContent = txt.slice(0, i); if (i % 4 === 0) SFX.blip(); $("#sMsgs").scrollTop = 1e6;
+      if (i < txt.length) setTimeout(type, 18); else if (meta) m.innerHTML = esc(txt) + '<div class="salem-meta">' + meta + "</div>";
+    })();
+  }
   function ask(q) {
     add(esc(q), "me"); var r = reply(q);
     setTimeout(function () {
@@ -128,10 +171,47 @@
     }, 350);
   }
   function bubble(html, buttons) {
-    var b = $("#sBubble"); b.hidden = false; b.innerHTML = html + (buttons ? '<div class="salem-bb">' + buttons + "</div>" : ""); talk(2500); return b;
+    var b = $("#sBubble"); b.hidden = false; b.innerHTML = html + (buttons ? '<div class="salem-bb">' + buttons + "</div>" : ""); talk(2500); placeUI();
+    var n = 0; (function bl() { SFX.blip(); if (++n < 8) setTimeout(bl, 70); })(); return b;
   }
   function hideBubble() { $("#sBubble").hidden = true; document.querySelectorAll(".tour-hl").forEach(function (e) { e.classList.remove("tour-hl"); }); }
 
+
+  /* ---------- motion: runs along the bottom to stay under the mouse, jumps and waves ---------- */
+  var MV = { x: 16, target: null, dir: 1, frame: 0, last: 0, running: false, busy: false };
+  function act(kind) {
+    var el = $("#salem"); if (!el) return; el.classList.remove(kind); void el.offsetWidth; el.classList.add(kind);
+    if (kind === "jump") SFX.jump(); if (kind === "wave") { el.classList.add("waving"); setTimeout(function () { el.classList.remove("waving"); }, 1600); }
+    setTimeout(function () { el.classList.remove(kind); }, 900);
+  }
+  function placeUI() {
+    var vw = window.innerWidth, b = $("#sBubble"), p = $("#sPanel");
+    if (b) b.style.left = Math.max(8, Math.min(vw - (b.offsetWidth || 300) - 8, MV.x - 20)) + "px";
+    if (p) p.style.left = Math.max(8, Math.min(vw - (p.offsetWidth || 360) - 8, MV.x - 20)) + "px";
+  }
+  function initMotion() {
+    var el = $("#salem"); el.style.left = MV.x + "px"; el.style.insetInlineStart = "auto";
+    var fine = window.matchMedia && window.matchMedia("(pointer:fine)").matches;
+    if (fine) window.addEventListener("mousemove", function (e) { MV.target = e.clientX - 39; });
+    $("#sBtn").addEventListener("mouseenter", function () { if (!MV.running) act("wave"); });
+    function loop(t) {
+      var panelOpen = !$("#sPanel").hidden, tgt = MV.target;
+      if (tgt !== null && !panelOpen) {
+        tgt = Math.max(4, Math.min(window.innerWidth - 82, tgt));
+        var d = tgt - MV.x, run = Math.abs(d) > 6;
+        if (run) {
+          MV.dir = d > 0 ? 1 : -1; MV.x += Math.sign(d) * Math.min(Math.abs(d), 5.5);
+          if (t - MV.last > 110) { MV.last = t; MV.frame = 1 - MV.frame; if (MV.frame) SFX.step(); }
+        }
+        if (run !== MV.running) { MV.running = run; el.classList.toggle("running", run); if (!run) { MV.frame = 0; if (Math.random() < .35) act(Math.random() < .5 ? "jump" : "wave"); } }
+        el.style.left = MV.x + "px"; el.dataset.frame = MV.running ? (MV.frame ? "run1" : "run2") : "stand";
+        el.style.setProperty("--dir", MV.dir); placeUI();
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    setInterval(function () { if (!MV.running && $("#sPanel").hidden && document.visibilityState === "visible") act(Math.random() < .5 ? "jump" : "wave"); }, 9000);
+  }
   /* ---------- guided tour ---------- */
   var STEPS = [
     [null, ["أهلاً! أنا عبدالملك 👨‍⚕️ بوريك الموقع في دقيقة.", "Hi! I'm Abdulmalik 👨‍⚕️ Let me show you the site in a minute."]],
@@ -149,7 +229,7 @@
     var btns = (last ? '<button class="btn sm" id="tGo">' + tr(["ابدأ الاختبار", "Start the test"]) + "</button>" : '<button class="btn sm" id="tNext">' + tr(["التالي", "Next"]) + " (" + (i + 1) + "/" + STEPS.length + ")</button>") +
       ' <button class="lang" id="tSkip">' + tr(["إنهاء", "Close"]) + "</button>";
     bubble("<b>" + esc(tr(st[1])) + "</b>", btns);
-    $("#salem").classList.add("wave"); setTimeout(function () { $("#salem").classList.remove("wave"); }, 1200);
+    act("wave");
     if ($("#tNext")) $("#tNext").onclick = function () { startTour(i + 1); };
     if ($("#tGo")) $("#tGo").onclick = function () { hideBubble(); $("#nav").classList.remove("open"); location.hash = "quiz"; };
     $("#tSkip").onclick = function () { hideBubble(); $("#nav").classList.remove("open"); };
@@ -161,7 +241,7 @@
     build();
     var seen = false; try { seen = localStorage.getItem("gr_tour") === "1"; } catch (e) {}
     setTimeout(function () {
-      if (!seen) bubble("<b>" + esc(tr(["هلا! أنا عبدالملك، ممرض GlucoRisk 👋 أول مرة هنا؟", "Hi! I'm Abdulmalik, GlucoRisk's nurse 👋 First time here?"])) + "</b>",
+      if (!seen) { SFX.hello(); act("wave"); } if (!seen) bubble("<b>" + esc(tr(["هلا! أنا عبدالملك، ممرض GlucoRisk 👋 أول مرة هنا؟", "Hi! I'm Abdulmalik, GlucoRisk's nurse 👋 First time here?"])) + "</b>",
         '<button class="btn sm" id="tStart">' + tr(["خذني جولة", "Show me around"]) + '</button> <button class="lang" id="tLater">' + tr(["لاحقاً", "Later"]) + "</button>");
       if ($("#tStart")) { $("#tStart").onclick = function () { startTour(0); }; $("#tLater").onclick = function () { hideBubble(); try { localStorage.setItem("gr_tour", "1"); } catch (e) {} }; }
     }, 1400);
