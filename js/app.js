@@ -222,7 +222,7 @@
       '<input type="range" id="wiR" min="' + Math.max(35, ans.w - 40) + '" max="' + (ans.w + 20) + '" step="1" value="' + ans.w + '"></div><div class="chk">' +
       ["PhysActivity", "Fruits", "Veggies"].map(function (k) { return '<label><input type="checkbox" class="wi" data-k="' + k + '"' + (lastX[k] ? " checked" : "") + ">" + T("q_" + k).replace("؟", "").replace("?", "") + "</label>"; }).join("") +
       '</div><div class="mt" style="font-size:18px">' + T("wi_now") + ': <b id="wiP" class="ltr" style="font-size:26px;color:var(--red)">' + Math.round(p) + "%</b> <span id=\"wiD\" class=\"ltr\"></span></div></div>";
-    h += '<h3 class="mt">' + T("tips_title") + '</h3><div class="grid3">' + tips.map(function (t) { return '<div class="card hov"><b style="color:var(--red)">' + t[0] + '</b><div class="small" style="color:var(--ink)">' + t[1] + "</div></div>"; }).join("") + "</div>";
+    // (Omani-touch tips section removed at the team's request)
     h += '<div class="mt noprint"><button class="btn" onclick="window.print()">' + T("print") + '</button> <a class="btn ghost" href="#quiz" id="retake">' + T("retake") + "</a></div></div></section>";
     $("#p-result").innerHTML = h;
     setTimeout(function () { setGauge(p); $$("#p-result .factor i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); }, 150);
@@ -574,6 +574,9 @@
       '<div class="q"><label class="t">' + T("lg_val") + '</label><input type="number" id="lv" step="0.1"></div><div class="q"><label class="t">' + T("unit") + '</label><select id="lu"><option value="mg">mg/dL</option><option value="mmol">mmol/L</option></select></div>' +
       '<div class="q"><label class="t">' + T("lg_type") + '</label><select id="lt">' + lt.map(function (t, i) { return '<option value="' + i + '">' + t + "</option>"; }).join("") + "</select></div>" +
       '<div class="q"><label class="t">' + T("lg_time") + '</label><input type="datetime-local" id="lw" value="' + now + '"></div></div><div class="err" id="lerr"></div><button class="btn" id="ladd">+ ' + T("lg_add") + '</button><p class="small mt">' + T("lg_targets") + '</p></div><div id="lalerts"></div><div id="lsum"></div><div class="card mt" id="lchart"></div><div id="ltable"></div>' +
+      '<div class="card mt noprint" style="background:#E8F6EC;border-color:#9FD8B0"><b>📲 ' + (L ? "Send my readings on WhatsApp" : "أرسل قراءاتي على واتساب") + '</b><div class="small">' + (L ? "To your doctor or a family member. The number is saved on this device so you type it only once." : "لطبيبك أو لأحد من أهلك. الرقم ينحفظ في جهازك عشان ما تكتبه كل مرة.") + "</div>" +
+      '<div class="row mt" style="align-items:flex-end"><div class="q" style="flex:2"><label class="t">' + (L ? "WhatsApp number" : "رقم الواتساب") + '</label><input type="tel" id="waNum" dir="ltr" placeholder="+968 9xxxxxxx" value="' + esc(waNum()) + '"></div>' +
+      '<div class="q" style="flex:0"><button class="btn" id="waSend" style="background:#25D366;border-color:#25D366">📲 ' + (L ? "Send" : "أرسل") + '</button></div></div><div class="err" id="waErr"></div></div>' +
       '<div class="mt noprint"><button class="btn ghost sm" onclick="window.print()">' + T("print") + '</button> <button class="btn ghost sm" id="lclr">' + T("lg_clear") + "</button></div></div></section>";
     $("#ladd").onclick = function () {
       var v = parseFloat($("#lv").value), k = $("#lu").value === "mmol" ? 18 : 1, mg = Math.round(v * k), err = $("#lerr"); err.textContent = ""; $("#lalerts").innerHTML = "";
@@ -583,6 +586,28 @@
       store.set(log); $("#lv").value = ""; drawLog(mg);
     };
     $("#lclr").onclick = function () { if (confirm(T("lg_sure"))) { store.set([]); drawLog(); } };
+    $("#waNum").onchange = function () { saveWa($("#waNum").value); };
+    $("#waSend").onclick = function () {
+      var n = saveWa($("#waNum").value).replace(/^\+/, "").replace(/^00/, ""); $("#waErr").textContent = "";
+      if (/^[79]\d{7}$/.test(n)) n = "968" + n; // Omani number typed without country code
+      if (n.length < 8) { $("#waErr").textContent = L ? "Type the WhatsApp number first." : "اكتب رقم الواتساب أول."; $("#waNum").focus(); return; }
+      var log = store.get(); if (!log.length) { $("#waErr").textContent = L ? "Add a reading first." : "سجّل قراءة أول."; return; }
+      location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent(waText(log));
+    };
+  }
+  function waNum() { try { return localStorage.getItem("gr_wa_log") || localStorage.getItem("gr_family") || ""; } catch (e) { return ""; } }
+  function saveWa(v) { var n = String(v || "").replace(/[^\d+]/g, ""); try { if (n) localStorage.setItem("gr_wa_log", n); } catch (e) {} return n; }
+  function waText(log) {
+    var lt = window.STR.lt[L], last = log[log.length - 1], week = log.filter(function (e) { return e.ts > Date.now() - 7 * 864e5; }), src = week.length ? week : log;
+    var avg = Math.round(src.reduce(function (a, e) { return a + e.v; }, 0) / src.length), lows = src.filter(function (e) { return e.v < 70; }).length, highs = src.filter(function (e) { return e.v > 250; }).length;
+    var df = function (d) { return d.toLocaleDateString(L ? "en-GB" : "ar-OM", { day: "numeric", month: "short" }) + " " + d.toTimeString().slice(0, 5); };
+    var lines = [L ? "🩸 My blood sugar readings (GlucoRisk Oman)" : "🩸 قراءات السكر حقي (GlucoRisk Oman)", "",
+      (L ? "Latest: " : "آخر قراءة: ") + last.v + " mg/dL — " + lt[last.t] + " — " + df(new Date(last.ts)),
+      (L ? "Average (" : "المعدل (") + (week.length ? (L ? "last 7 days" : "آخر 7 أيام") : (L ? "all" : "الكل")) + "): " + avg + " mg/dL · " + (L ? src.length + " readings" : "عدد القراءات: " + src.length),
+      (L ? "Low (<70): " : "هبوط (أقل من 70): ") + lows + " · " + (L ? "Very high (>250): " : "ارتفاع شديد (أكثر من 250): ") + highs, "", L ? "Recent readings:" : "آخر القراءات:"];
+    log.slice(-10).reverse().forEach(function (e) { lines.push("• " + df(new Date(e.ts)) + " — " + e.v + " mg/dL (" + lt[e.t] + ")" + (e.v < 70 ? " ⚠️" : e.v > 250 ? " 🔺" : "")); });
+    lines.push("", L ? "Sent from GlucoRisk Oman: " : "أُرسلت من GlucoRisk Oman: ", "https://sakereyad123-a11y.github.io/glucorisk-oman/");
+    return lines.join("\n");
   }
   function drawLog(latest) {
     if (!$("#lchart")) return;
