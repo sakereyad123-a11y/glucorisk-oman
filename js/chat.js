@@ -200,7 +200,7 @@
         tgt = Math.max(4, Math.min(window.innerWidth - 82, tgt));
         var d = tgt - MV.x, run = Math.abs(d) > 6;
         if (run) {
-          MV.dir = d > 0 ? 1 : -1; MV.x += Math.sign(d) * Math.min(Math.abs(d), 5.5);
+          MV.dir = d > 0 ? 1 : -1; MV.x += Math.sign(d) * Math.min(Math.abs(d), Math.max(5.5, Math.abs(d) / 10));
           if (t - MV.last > 110) { MV.last = t; MV.frame = 1 - MV.frame; if (MV.frame) SFX.step(); }
         }
         if (run !== MV.running) { MV.running = run; el.classList.toggle("running", run); if (!run) { MV.frame = 0; if (Math.random() < .35) act(Math.random() < .5 ? "jump" : "wave"); } }
