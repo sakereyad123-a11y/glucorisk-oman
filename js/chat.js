@@ -195,7 +195,7 @@
     if (fine) window.addEventListener("mousemove", function (e) { MV.target = e.clientX - 39; });
     $("#sBtn").addEventListener("mouseenter", function () { if (!MV.running) act("wave"); });
     function loop(t) {
-      var panelOpen = !$("#sPanel").hidden, tgt = MV.target;
+      var panelOpen = !$("#sPanel").hidden || warping, tgt = MV.target;
       if (tgt !== null && !panelOpen) {
         tgt = Math.max(4, Math.min(window.innerWidth - 82, tgt));
         var d = tgt - MV.x, run = Math.abs(d) > 6;
@@ -212,6 +212,27 @@
     requestAnimationFrame(loop);
     setInterval(function () { if (!MV.running && $("#sPanel").hidden && document.visibilityState === "visible") act(Math.random() < .5 ? "jump" : "wave"); }, 9000);
   }
+
+  /* ---------- page transition: Abdulmalik dives into a pixel pipe and pops back out ---------- */
+  function pipeSVG() {
+    var P = ["DDDDDDDDDDDDDDDD", "DLLRRRRRRRRRRRRD", "DLLRRRRRRRRRRRRD", "DDDDDDDDDDDDDDDD", ".DLRRRRRRRRRRRD.", ".DLRRRRRRRRRRRD.", ".DLRRRRRRRRRRRD.", ".DLRRRRRRRRRRRD.", ".DLRRRRRRRRRRRD.", ".DLRRRRRRRRRRRD."];
+    var C = { D: "#501313", L: "#F09595", R: "#A32D2D" }, s = '<svg viewBox="0 0 16 10" shape-rendering="crispEdges">';
+    P.forEach(function (row, y) { for (var x = 0; x < 16; x++) if (row[x] !== ".") s += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + C[row[x]] + '"/>'; });
+    return s + "</svg>";
+  }
+  var warping = false;
+  function warp() {
+    var el = $("#salem"); if (!el || warping || !$("#sPanel").hidden) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    warping = true; var pipe = $("#sPipe");
+    if (!pipe) { pipe = document.createElement("div"); pipe.id = "sPipe"; pipe.innerHTML = pipeSVG(); el.appendChild(pipe); }
+    el.classList.add("warp-pipe"); tone(196, .25, "square", .04, 0, 98);
+    setTimeout(function () { act("jump"); }, 250);
+    setTimeout(function () { el.classList.add("warp-in"); [784, 659, 523, 392, 262].forEach(function (f, i) { tone(f, .07, "square", .04, i * .06); }); }, 650);
+    setTimeout(function () { el.classList.remove("warp-in"); el.classList.add("warp-out"); [262, 392, 523, 659, 784].forEach(function (f, i) { tone(f, .07, "square", .04, i * .06); }); }, 1250);
+    setTimeout(function () { el.classList.remove("warp-out", "warp-pipe"); warping = false; act("wave"); }, 1900);
+  }
+  window.addEventListener("hashchange", function () { setTimeout(warp, 30); });
   /* ---------- guided tour ---------- */
   var STEPS = [
     [null, ["أهلاً! أنا عبدالملك 👨‍⚕️ بوريك الموقع في دقيقة.", "Hi! I'm Abdulmalik 👨‍⚕️ Let me show you the site in a minute."]],
