@@ -108,7 +108,7 @@
                : t(["اتصل فيه وتأكد إنه بخير ويشرب ماي. إذا عنده تعب أو ترجيع أو دوخة، ودّوه الطوارئ.", "Call and check they're OK and drinking water. If tired, vomiting or confused, go to the emergency department."])) + "</div>" : "") +
         '<div class="card" style="text-align:center"><div class="small">' + t(["آخر قراءة", "Latest reading"]) + '</div><div class="ltr" style="font-size:54px;font-weight:800;color:' + (low ? "#E24B4A" : last.v > 180 ? "#BA7517" : "#3B6D11") + '">' + last.v + ' <span style="font-size:18px">mg/dL</span></div>' +
         '<div class="small">' + esc(lt[last.t] || "") + " · " + ago(last.ts) + "</div>" + (avg ? '<div class="small mt">' + t(["معدل آخر 7 أيام: ", "7-day average: "]) + '<b class="ltr">' + avg + " mg/dL</b> · " + week.length + t([" قراءة", " readings"]) + "</div>" : "") + "</div>" +
-        '<div class="card mt">' + chart(log.slice(-20)) + "</div>" +
+        (log.length > 1 ? '<div class="card mt">' + chart(log.slice(-20)) + "</div>" : "") +
         '<div class="small center mt">' + t(["يتحدث تلقائياً كل 30 ثانية · آخر تحديث من المريض: ", "Refreshes every 30 s · patient last synced: "]) + ago(d.updated) + "</div>";
       $("#famTitle").textContent = "👨‍👩‍👧 " + (d.name || t(["قريبك", "Your relative"]));
       if (urgent && last.ts !== lastAlertTs) { lastAlertTs = last.ts; beep(); notify("GlucoRisk 🚨 " + (d.name || ""), (low ? t(["السكر نازل: ", "Low sugar: "]) : t(["السكر مرتفع جداً: ", "Very high: "])) + last.v + " mg/dL"); }
