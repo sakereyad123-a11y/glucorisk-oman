@@ -22,7 +22,7 @@
   }
   function applyLang() { document.documentElement.lang = L ? "en" : "ar"; document.body.dir = L ? "ltr" : "rtl"; document.title = "GlucoRisk Oman — " + T("nav_quiz"); }
   function route() {
-    var h = (location.hash || "#home").slice(1); if (PAGES.indexOf(h) < 0 && h !== "result") h = "home";
+    var h = (location.hash || "#home").slice(1); if (PAGES.indexOf(h) < 0 && h !== "result" && h !== "family") h = "home";
     if (h === "result" && !lastX) h = "quiz";
     $$(".page").forEach(function (p) { p.classList.toggle("active", p.id === "p-" + h); });
     $$("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.p === h || (h === "result" && a.dataset.p === "quiz")); });
@@ -584,8 +584,9 @@
       if (mg < 20 || mg > 600) { $("#lalerts").innerHTML = notFound("lg_odd", "lg_odd_t"); return; }
       var log = store.get(); log.push({ v: mg, t: +$("#lt").value, ts: new Date($("#lw").value || Date.now()).getTime() }); log.sort(function (a, b) { return a.ts - b.ts; });
       store.set(log); $("#lv").value = ""; drawLog(mg);
+      if (window.GR_ON_LOG) window.GR_ON_LOG(log, true);
     };
-    $("#lclr").onclick = function () { if (confirm(T("lg_sure"))) { store.set([]); drawLog(); } };
+    $("#lclr").onclick = function () { if (confirm(T("lg_sure"))) { store.set([]); drawLog(); if (window.GR_ON_LOG) window.GR_ON_LOG([], false); } };
     $("#waNum").onchange = function () { saveWa($("#waNum").value); };
     $("#waSend").onclick = function () {
       var n = saveWa($("#waNum").value).replace(/^\+/, "").replace(/^00/, ""); $("#waErr").textContent = "";
@@ -634,7 +635,7 @@
     $("#lchart").innerHTML = s;
     $("#ltable").innerHTML = '<div class="tbl mt"><table><tr><th>' + T("lg_time") + "</th><th>" + T("lg_type") + "</th><th>" + T("lg_val") + "</th><th></th></tr>" +
       log.slice().reverse().map(function (e) { return '<tr><td class="ltr">' + df(new Date(e.ts)) + "</td><td>" + lt[e.t] + '</td><td><span class="pill ' + (e.v < 70 ? "r" : inTarget(e) ? "g" : "a") + ' ltr">' + e.v + ' mg/dL</span></td><td><button class="lang" style="font-size:12px" data-ts="' + e.ts + '">' + T("lg_del") + "</button></td></tr>"; }).join("") + "</table></div>";
-    $$("#ltable button").forEach(function (b) { b.onclick = function () { store.set(store.get().filter(function (e) { return String(e.ts) !== b.dataset.ts; })); drawLog(); }; });
+    $$("#ltable button").forEach(function (b) { b.onclick = function () { store.set(store.get().filter(function (e) { return String(e.ts) !== b.dataset.ts; })); drawLog(); if (window.GR_ON_LOG) window.GR_ON_LOG(store.get(), false); }; });
   }
 
   /* ---------------- ABOUT ---------------- */
@@ -687,7 +688,7 @@
 
   /* ---------------- boot ---------------- */
   window.GR = { T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
-  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderLabAI) window.renderLabAI(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); renderAbout(); }
+  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderLabAI) window.renderLabAI(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); if (window.addFamilyCard) window.addFamilyCard(); if (window.renderFamily && location.hash === "#family") window.renderFamily(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };
     applyLang(); renderAll(); route();

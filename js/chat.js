@@ -299,7 +299,7 @@
   /* ---------- entrance: Abdulmalik dances, then flies to his corner ---------- */
   function intro(done) {
     var seen = false; try { seen = sessionStorage.getItem("gr_intro") === "1"; sessionStorage.setItem("gr_intro", "1"); } catch (e) {}
-    if (seen || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) { done(0); return; }
+    if (seen || /^#family/.test(location.hash) || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) { done(0); return; }
     var o = document.createElement("div"); o.id = "sIntro";
     o.innerHTML = '<div class="intro-stage"><div class="intro-dancer">' + sprite() + '</div><div class="intro-notes">♪ ♫ ♪</div><h1 class="ltr">GlucoRisk Oman</h1><p>' + (window.STR ? window.STR.intro_hi[L()] : "") + '</p><button class="lang" id="introSkip">' + (window.STR ? window.STR.intro_skip[L()] : "Skip") + "</button></div>";
     document.body.appendChild(o); var main = $("#salem"); if (main) main.style.visibility = "hidden";
