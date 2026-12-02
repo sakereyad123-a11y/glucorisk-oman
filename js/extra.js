@@ -15,22 +15,23 @@
     "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null}. " +
     "Never diagnose; say results should be discussed with a doctor. If the image is not a lab report, set readable=false.";
   function gem(b64) {
-    var models = (window.GR_CONFIG || {}).GEMINI_MODELS || ["gemini-3.5-flash-lite"], K = key();
+    var models = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"], K = key(), last = "";
     if (!K) return Promise.reject("nokey");
     function go(i) {
-      if (i >= models.length) return Promise.reject("fail");
-      var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 25000);
+      if (i >= models.length) return Promise.reject("fail:" + last);
+      var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 35000);
       return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent", {
         signal: ctl.signal, method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": K },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: PROMPT }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
           generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 1500 } })
       }).then(function (r) {
-        if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) return go(i + 1);
+        if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) { last = r.status; return go(i + 1); }
         return r.json().then(function (j) {
           var txt = ((j.candidates || [])[0] || {}).content; txt = txt && txt.parts ? txt.parts.map(function (p) { return p.text || ""; }).join("") : "";
-          var m = txt.match(/\{[\s\S]*\}/); if (!m) return go(i + 1); var o = JSON.parse(m[0]); o.model = models[i]; return o;
+          var m = txt.replace(/```json|```/g, "").match(/\{[\s\S]*\}/); if (!m) { last = "nojson"; return go(i + 1); }
+          var o; try { o = JSON.parse(m[0]); } catch (e) { last = "badjson"; return go(i + 1); } o.model = models[i]; return o;
         });
-      }, function (e) { if (e === "auth") throw e; return go(i + 1); });
+      }, function (e) { if (e === "auth") throw e; last = (e && e.name) || "net"; return go(i + 1); });
     }
     return go(0);
   }
@@ -39,20 +40,20 @@
     var el = $("#p-labs"); if (!el) return;
     el.innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>📄 ' + t(["اقرأ ورقة تحليلك بالذكاء الاصطناعي", "Read your lab report with AI"]) + "</h2>" +
       "<p>" + t(["صوّر ورقة نتائج المختبر، والذكاء الاصطناعي يقرأ الأرقام ويشرحها لك بكلام بسيط، ويقول لك إذا كانت طبيعية أو تحتاج مراجعة.", "Photograph your lab results; the AI reads the numbers, explains them simply, and tells you whether they look normal or need a check-up."]) + "</p>" +
-      '<div class="alert amber">🔒 ' + t(["الصورة تُرسل إلى Google Gemini لقراءتها. غطِّ اسمك ورقمك المدني قبل التصوير. الموقع لا يحفظ الصورة.", "The photo is sent to Google Gemini to be read. Cover your name and ID number before taking it. The site doesn't store it."]) + "</div>" +
+      '<div class="alert amber">🔒 ' + t(["يُنصح بتغطية اسمك قبل التصوير.", "We recommend covering your name before taking the photo."]) + "</div>" +
       '<div class="card"><label class="btn">📷 ' + t(["صوّر ورقة التحليل", "Photograph the report"]) + '<input type="file" accept="image/*" capture="environment" id="lfile" hidden></label>' +
       '<div class="preview mt"><img id="limg" style="display:none;max-width:260px;border-radius:12px;border:1px solid var(--line)"><div id="lres" style="flex:1;min-width:260px"></div></div></div>' +
       '<p class="small mt">' + t(["القراءة تقديرية وقد تخطئ. ناقش نتائجك دائماً مع طبيبك.", "The reading is an estimate and can be wrong. Always discuss your results with your doctor."]) + "</p></div></section>";
     $("#lfile").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return; var img = new Image();
       img.onload = function () {
-        var max = 1400, sc = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+        var max = 1600, sc = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement("canvas");
         cv.width = img.width * sc; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
         var data = cv.toDataURL("image/jpeg", .85); $("#limg").src = data; $("#limg").style.display = "block";
         $("#lres").innerHTML = '<span class="spinner"></span> ' + t(["الذكاء الاصطناعي يقرأ التحليل…", "The AI is reading your report…"]);
-        gem(data.split(",")[1]).then(show, function (e) {
+        gem(data.split(",")[1]).then(show, function (e) { console.warn("lab reader:", e);
           $("#lres").innerHTML = '<div class="alert doc"><b>⚕ ' + t(["تعذّرت قراءة التحليل", "Couldn't read the report"]) + "</b>" +
-            t(e === "nokey" ? ["المساعد الذكي غير متصل في هذا الجهاز.", "The AI assistant isn't connected on this device."] : ["جرّب صورة أوضح في إضاءة جيدة، أو أدخل الأرقام بنفسك في «احسب خطرك». ولفهم نتائجك، اسأل طبيبك.", "Try a clearer photo in good light, or type the numbers in the risk test. Ask your doctor to explain your results."]) + "</div>";
+            t(e === "nokey" ? ["المساعد الذكي غير متصل في هذا الجهاز.", "The AI assistant isn't connected on this device."] : ["جرّب صورة أوضح في إضاءة جيدة، أو أدخل الأرقام بنفسك في «احسب خطرك». ولفهم نتائجك، اسأل طبيبك.", "Try a clearer photo in good light, or type the numbers in the risk test. Ask your doctor to explain your results."]) + '<div class="small ltr" style="margin-top:4px;opacity:.6">' + esc(String(e).slice(0, 40)) + "</div></div>";
         });
       };
       img.src = URL.createObjectURL(f);
@@ -67,7 +68,6 @@
       return '<tr><td><b class="ltr">' + esc(x.name) + '</b><div class="small">' + esc(L() ? x.en : x.ar) + '</div></td><td class="ltr">' + esc(x.value) + " " + esc(x.unit) + '</td><td><span class="pill ' + p[0] + '">' + p[1 + L()] + "</span></td></tr>"; }).join("") + "</table></div>";
     h += '<div class="alert ' + (o.see_doctor ? "doc" : "green") + ' mt">' + (o.see_doctor ? "<b>⚕ " + t(["يُفضَّل مراجعة الطبيب", "We recommend seeing a doctor"]) + "</b>" : "") + esc(L() ? o.summary_en : o.summary_ar) + "</div>";
     if (o.hba1c || o.fasting_mgdl) h += '<button class="btn mt" id="luse">➜ ' + t(["استخدم نتيجتي في حاسبة الخطر", "Use my results in the risk test"]) + "</button>";
-    h += '<div class="salem-meta" style="margin-top:8px">Gemini vision (' + esc(o.model) + ")</div>";
     $("#lres").innerHTML = h;
     if ($("#luse")) $("#luse").onclick = function () { if (window.GR) window.GR.setLabs({ a1c: o.hba1c || "", fpg: o.fasting_mgdl || "", unit: "mg" }); location.hash = "quiz"; };
   }
