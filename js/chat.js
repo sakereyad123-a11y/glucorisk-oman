@@ -192,10 +192,10 @@
   function initMotion() {
     var el = $("#salem"); el.style.left = MV.x + "px"; el.style.insetInlineStart = "auto";
     var fine = window.matchMedia && window.matchMedia("(pointer:fine)").matches;
-    if (fine) window.addEventListener("mousemove", function (e) { MV.target = e.clientX - 39; });
+    if (fine) window.addEventListener("mousemove", function (e) { if (!warping && !e.target.closest("#nav a")) MV.target = e.clientX - 39; });
     $("#sBtn").addEventListener("mouseenter", function () { if (!MV.running) act("wave"); });
     function loop(t) {
-      var panelOpen = !$("#sPanel").hidden || (warping && WS !== "in"), tgt = MV.target;
+      var panelOpen = !$("#sPanel").hidden || warping, tgt = MV.target;
       if (tgt !== null && !panelOpen) {
         tgt = Math.max(4, Math.min(window.innerWidth - 82, tgt));
         var d = tgt - MV.x, run = Math.abs(d) > 6;
@@ -206,7 +206,7 @@
         if (run !== MV.running) { MV.running = run; el.classList.toggle("running", run); if (!run) { MV.frame = 0; if (Math.random() < .35) act(Math.random() < .5 ? "jump" : "wave"); } }
         el.style.left = MV.x + "px"; el.dataset.frame = MV.running ? (MV.frame ? "run1" : "run2") : "stand";
         el.style.setProperty("--dir", MV.dir); placeUI();
-      }
+      } else if (MV.running) { MV.running = false; el.classList.remove("running"); el.dataset.frame = "stand"; }
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -245,8 +245,9 @@
     var nav = document.getElementById("nav"); if (!nav || nav.dataset.warp) return; nav.dataset.warp = "1";
     nav.addEventListener("mouseover", function (e) {
       var a = e.target.closest && e.target.closest("a[data-p]"); if (!a) return; clearTimeout(leaveT);
+      if (WS !== "idle") return;           // already in the pipe: stay frozen in place
       var r = a.getBoundingClientRect(); MV.target = r.left + r.width / 2 - 39;
-      if (WS === "idle" || WS === "out") { var tries = 0; (function waitArrive() { if (Math.abs(MV.x - MV.target) < 10 || ++tries > 20) diveIn(); else setTimeout(waitArrive, 40); })(); }
+      { var tries = 0; (function waitArrive() { if (Math.abs(MV.x - MV.target) < 10 || ++tries > 20) diveIn(); else setTimeout(waitArrive, 40); })(); }
     });
     nav.addEventListener("mouseleave", function () { leaveT = setTimeout(function () { popOut(); }, 220); });
   }
