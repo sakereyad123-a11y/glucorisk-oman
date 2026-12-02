@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlucoRisk Oman — automated tests</title>
+<style>
+  body { font-family: system-ui, Arial, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; color: #2c2c2a; }
+  h1 { color: #A32D2D; margin-bottom: 4px; }
+  .sum { font-size: 22px; font-weight: 800; margin: 14px 0; }
+  .ok { color: #3B6D11; } .bad { color: #A32D2D; }
+  h2 { font-size: 16px; margin: 22px 0 6px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+  li { margin: 3px 0; font-size: 14px; } li small { color: #888780; }
+  iframe { width: 1px; height: 1px; border: 0; position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<h1>🧪 GlucoRisk Oman — automated tests</h1>
+<p>This page loads the real website in a hidden frame and checks it automatically: the trained models give the same answers as the Python training code, the medicine database is consistent, every text exists in Arabic and English, and no secret key is in the code.</p>
+<div class="sum" id="sum">Running…</div>
+<div id="out"></div>
+<iframe id="site" src="../index.html#home"></iframe>
+<script>
+/* A tiny test runner: test(group, name, fn) — fn returns true/false, or a string explaining what went wrong. */
+var groups = {}, order = [];
+function test(group, name, fn) { if (!groups[group]) { groups[group] = []; order.push(group); } groups[group].push({ name: name, fn: fn }); }
+function eq(a, b, tol) { return Math.abs(a - b) <= (tol || 1e-9); }
+
+document.getElementById("site").onload = function () {
+  var W = document.getElementById("site").contentWindow;
+  // give the site a moment to finish its first render
+  setTimeout(function () {
+    Promise.all([fetch("fixtures_lab.json").then(function (r) { return r.json(); }), fetch("fixtures_chat.json").then(function (r) { return r.json(); })])
+      .then(function (fx) { define(W, fx[0], fx[1]); run(); }, function (e) { document.getElementById("sum").textContent = "Could not load test data: " + e; });
+  }, 800);
+};
+
+function define(W, FL, FC) {
+  var M = W.MODEL, LM = W.LAB_MODELS;
+  var base = { HighBP: 0, HighChol: 0, CholCheck: 1, BMI: 23, Smoker: 0, Stroke: 0, HeartDiseaseorAttack: 0, PhysActivity: 1, Fruits: 1, Veggies: 1, GenHlth: 2, DiffWalk: 0, Sex: 0, Age: 4 };
+  function withX(o) { var x = Object.assign({}, base); Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; }
+
+  // ---- 1. risk neural network (Keras, CDC data)
+  test("1. Risk neural network (Keras)", "Network has 14 inputs and 3 layers (14→32→16→1)", function () { return M.features.length === 14 && M.layers.length === 3 && M.layers[0].b.length === 32 && M.layers[1].b.length === 16 && M.layers[2].b.length === 1; });
+  test("1. Risk neural network (Keras)", "Output is always a probability between 0 and 1", function () {
+    for (var i = 0; i < 200; i++) { var x = {}; M.features.forEach(function (f) { x[f] = f === "BMI" ? 15 + Math.random() * 35 : f === "Age" ? 1 + Math.floor(Math.random() * 13) : f === "GenHlth" ? 1 + Math.floor(Math.random() * 5) : Math.round(Math.random()); });
+      var p = M.predict(x); if (!(p >= 0 && p <= 1)) return "got " + p; } return true; });
+  test("1. Risk neural network (Keras)", "A high-risk profile scores higher than a healthy one", function () {
+    var lo = M.predict(base), hi = M.predict(withX({ HighBP: 1, HighChol: 1, BMI: 38, GenHlth: 4, Age: 11, PhysActivity: 0, DiffWalk: 1 })); return hi > lo + 0.3 || ("low " + lo.toFixed(2) + " high " + hi.toFixed(2)); });
+  test("1. Risk neural network (Keras)", "Risk rises with age (18 → 80)", function () { var a = M.predict(withX({ Age: 1 })), b = M.predict(withX({ Age: 13 })); return b > a || (a + " vs " + b); });
+  test("1. Risk neural network (Keras)", "Risk rises with BMI (22 → 40)", function () { var a = M.predict(withX({ BMI: 22 })), b = M.predict(withX({ BMI: 40 })); return b > a || (a + " vs " + b); });
+  test("1. Risk neural network (Keras)", "Browser weights match Keras (export check ≤ 0.00001)", function () { return M.export_check_max_diff <= 1e-5 || ("diff " + M.export_check_max_diff); });
+  test("1. Risk neural network (Keras)", "Reported test AUC is above 0.80 and recall above 75%", function () { return M.metrics.auc > 0.8 && M.metrics.recall > 0.75 || JSON.stringify(M.metrics); });
+
+  // ---- 2. Lab AI models vs scikit-learn
+  test("2. Lab AI models (scikit-learn)", "Diagnosis model: browser = scikit-learn on " + FL.A.length + " test patients", function () {
+    var worst = 0; FL.A.forEach(function (r) { worst = Math.max(worst, Math.abs(W.LAB_RUN(LM.A.net, r.x) - r.p)); }); return worst < 1e-4 || ("max diff " + worst); });
+  test("2. Lab AI models (scikit-learn)", "Progression model: browser = scikit-learn on " + FL.B.length + " test patients", function () {
+    var worst = 0; FL.B.forEach(function (r) { worst = Math.max(worst, Math.abs(W.LAB_RUN(LM.B.net, r.x) - r.y)); }); return worst < 0.01 || ("max diff " + worst); });
+  test("2. Lab AI models (scikit-learn)", "Screening threshold keeps recall ≥ 75%", function () { return LM.A.metrics.recall >= 0.75 || LM.A.metrics.recall; });
+  test("2. Lab AI models (scikit-learn)", "Chosen models are the ones with the best cross-validation score", function () {
+    var bestA = Object.keys(LM.A.comparison).sort(function (a, b) { return LM.A.comparison[b].cv - LM.A.comparison[a].cv; })[0];
+    var bestB = Object.keys(LM.B.comparison).sort(function (a, b) { return LM.B.comparison[b].cv - LM.B.comparison[a].cv; })[0];
+    return (bestA === LM.A.model && bestB === LM.B.model) || (bestA + " / " + bestB); });
+
+  // ---- 3. Abdulmalik chatbot
+  test("3. Abdulmalik chatbot", "Browser chatbot agrees with scikit-learn on ≥ 95% of " + FC.length + " questions", function () {
+    var ok = FC.filter(function (r) { return W.GR_CHAT.classify(r.q).intent === r.intent; }).length; return ok / FC.length >= 0.95 || (ok + "/" + FC.length); });
+  [["السكر عندي نازل وش اسوي", "hypo"], ["وش اعراض السكري", "symptoms"], ["ابي اعرف خطري", "calc"], ["is karak bad", "food"]].forEach(function (c) {
+    test("3. Abdulmalik chatbot", "“" + c[0] + "” → " + c[1], function () { var r = W.GR_CHAT.classify(c[0]); return r.intent === c[1] || ("got " + r.intent); }); });
+  test("3. Abdulmalik chatbot", "Emergency words always trigger the safety rule (not the model)", function () { return ["ابوي فيه اغماء", "الم في الصدر", "ما يتنفس"].every(function (q) { return W.GR_CHAT.reply(q).why === "safety rule"; }); });
+  test("3. Abdulmalik chatbot", "A glucose number gets the number rule (e.g. “سكري 55”)", function () { return W.GR_CHAT.reply("سكري 55").why === "number rule"; });
+
+  // ---- 4. medicine database
+  test("4. Medicine database", "31 medicines, each with a valid effect, Arabic + English text and real sources", function () {
+    var effs = ["raise", "lower", "mask", "mixed", "none", "caution"], bad = W.MEDS.filter(function (m) { return effs.indexOf(m.e) < 0 || !m.t[0] || !m.t[1] || !m.src.every(function (s) { return W.MED_SRC[s]; }); });
+    return (W.MEDS.length === 31 && !bad.length) || ("count " + W.MEDS.length + ", bad: " + bad.map(function (m) { return m.id; }).join(",")); });
+  [["بنادول", "paracetamol"], ["Panadol", "paracetamol"], ["panadool", "paracetamol"], ["Glucophage", null], ["xyzabc", "∅"]].forEach(function (c) {
+    test("4. Medicine database", "Search “" + c[0] + "”" + (c[1] === "∅" ? " finds nothing" : c[1] ? " → " + c[1] : " is found"), function () {
+      var m = W.GR.findMed(c[0]); if (c[1] === "∅") return !m || ("found " + m.id); if (c[1] === null) return !!m || "not found"; return (m && m.id === c[1]) || ("got " + (m && m.id)); }); });
+
+  // ---- 5. texts & security
+  test("5. Texts & security", "Every text exists in both Arabic and English", function () {
+    var bad = Object.keys(W.STR).filter(function (k) { var v = W.STR[k]; return !Array.isArray(v) || v.length !== 2 || !String(v[0]).length || !String(v[1]).length; }); return !bad.length || bad.join(", "); });
+  test("5. Texts & security", "No Gemini API key is stored in the website code", function () { return W.GR_CONFIG.GEMINI_KEY === "" && !/AIza[0-9A-Za-z_-]{20}/.test(JSON.stringify(W.GR_CONFIG)); });
+  test("5. Texts & security", "AI goes through our secret proxy (Apps Script)", function () { return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(W.GR_CONFIG.PROXY_URL); });
+  test("5. Texts & security", "Every page in the menu renders without errors", function () {
+    var pages = Array.prototype.map.call(W.document.querySelectorAll("#nav a[data-p]"), function (a) { return a.dataset.p; });
+    var empty = pages.filter(function (p) { var el = W.document.getElementById("p-" + p); return !el || el.innerHTML.length < 50; }); return (pages.length >= 9 && !empty.length) || ("empty: " + empty.join(",")); });
+}
+
+function run() {
+  var pass = 0, fail = 0, html = "";
+  order.forEach(function (g) {
+    html += "<h2>" + g + "</h2><ul>";
+    groups[g].forEach(function (t) {
+      var r; try { r = t.fn(); } catch (e) { r = "error: " + e.message; }
+      var ok = r === true; ok ? pass++ : fail++;
+      html += '<li class="' + (ok ? "ok" : "bad") + '">' + (ok ? "✅ " : "❌ ") + t.name.replace(/</g, "&lt;") + (ok ? "" : " <small>(" + String(r).replace(/</g, "&lt;") + ")</small>") + "</li>";
+    });
+    html += "</ul>";
+  });
+  document.getElementById("out").innerHTML = html;
+  var s = document.getElementById("sum"); s.className = "sum " + (fail ? "bad" : "ok");
+  s.textContent = (fail ? "❌ " : "✅ ") + pass + " passed, " + fail + " failed";
+  window.TEST_RESULT = { pass: pass, fail: fail };
+}
+</script>
+</body>
+</html>

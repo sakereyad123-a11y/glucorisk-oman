@@ -5,8 +5,11 @@
   try { if (localStorage.getItem("gr_lang") === "en") L = 1; } catch (e) {}
   var M = window.MODEL, $ = function (s, r) { return (r || document).querySelector(s); },
       $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  // Translate a text key into the current language (0 = Arabic, 1 = English).
   function T(k) { var v = window.STR[k]; return v ? v[L] : k; }
+  // Escape text before putting it into HTML, so user input or API text can never inject code.
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  // Format a number with thousands separators.
   function fmt(n, d) { return Number(n).toLocaleString(L ? "en-US" : "en-US", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
   var PAGES = ["home", "quiz", "labs", "labai", "sos", "measure", "strip", "meds", "log", "about"];
 
@@ -20,7 +23,9 @@
     };
     $("#disc").innerHTML = "<div class='wrap'>" + T("disclaimer") + "</div>";
   }
+  // Switch page direction (RTL/LTR), language attribute and title.
   function applyLang() { document.documentElement.lang = L ? "en" : "ar"; document.body.dir = L ? "ltr" : "rtl"; document.title = "GlucoRisk Oman — " + T("nav_quiz"); }
+  // Show the page named in the URL hash (#quiz, #meds…) and highlight it in the menu.
   function route() {
     var h = (location.hash || "#home").slice(1); if (PAGES.indexOf(h) < 0 && h !== "result" && h !== "family") h = "home";
     if (h === "result" && !lastX) h = "quiz";
@@ -35,7 +40,9 @@
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (es) {
     es.forEach(function (e) { if (e.isIntersecting) { fire(e.target); io.unobserve(e.target); } });
   }, { threshold: .2 }) : null;
+  // Animate cards into view when they scroll on screen.
   function observeReveal() { $$(".page.active .reveal:not(.in)").forEach(function (el) { io ? io.observe(el) : fire(el); }); }
+  // Start a card's entrance animation: counters, bars and charts.
   function fire(el) {
     el.classList.add("in");
     $$(".count", el).forEach(countUp);
@@ -43,6 +50,7 @@
     $$(".chart", el).forEach(function (c) { setTimeout(function () { c.classList.add("go"); $$("rect.b", c).forEach(function (r) { r.setAttribute("y", r.dataset.y); r.setAttribute("height", r.dataset.h); }); }, 200); });
     $$(".people svg", el).forEach(function (s, i) { if (s.dataset.hit) setTimeout(function () { s.classList.add("hit"); }, 900); });
   }
+  // Animate a statistic counting up from 0 to its value.
   function countUp(el) {
     var to = +el.dataset.to, d = +el.dataset.d || 0, suf = el.dataset.s || "", t0 = null, dur = 1800;
     function step(t) { if (!t0) t0 = t; var p = Math.min((t - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
@@ -52,6 +60,7 @@
 
   /* ---------------- HOME ---------------- */
   function person(hit) { return '<svg viewBox="0 0 26 40"' + (hit ? ' data-hit="1"' : "") + '><path d="M13 0a6 6 0 1 1 0 12a6 6 0 1 1 0-12zM5 15h16a4 4 0 0 1 4 4v9h-5v12h-14v-12h-5v-9a4 4 0 0 1 4-4z"/></svg>'; }
+  // SVG bar chart: diabetes prevalence, adults vs children (IDF Atlas).
   function barChart() {
     var W = 320, H = 220, base = 180, top = 30, max = 15, bars = [[T("adults"), 13.2, "#A32D2D"], [T("kids"), 0.4, "#F09595"]];
     var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + T("ch_rate") + '">';
@@ -64,6 +73,7 @@
     });
     return s + "</svg>";
   }
+  // SVG line chart: adults with diabetes in Oman 2011 → 2024 → 2050 (IDF Atlas).
   function lineChart() {
     var W = 320, H = 220, pts = [[2011, 138.4], [2024, 412.3], [2050, 813.4]], x0 = 50, x1 = 300, base = 180, top = 25, max = 900;
     function X(yr) { return x0 + (yr - 2011) / (2050 - 2011) * (x1 - x0); } function Y(v) { return base - v / max * (base - top); }
@@ -75,19 +85,7 @@
     pts.forEach(function (p) { s += '<circle cx="' + X(p[0]) + '" cy="' + Y(p[1]) + '" r="6" fill="#A32D2D"/><text class="val" x="' + X(p[0]) + '" y="' + (Y(p[1]) - 12) + '" text-anchor="middle" direction="ltr">' + p[1] + "</text><text x=\"" + X(p[0]) + '" y="' + (base + 22) + '" text-anchor="middle" direction="ltr">' + p[0] + "</text>"; });
     return s + "</svg>";
   }
-  function nnSVG() {
-    var layers = [14, 32, 16, 1], W = 900, H = 330, xs = [120, 360, 600, 820], s = '<svg class="nn" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="neural network 14-32-16-1">', nodes = [];
-    layers.forEach(function (n, li) { var show = Math.min(n, li === 1 ? 16 : n), gap = (H - 50) / Math.max(show, 1); nodes[li] = [];
-      for (var i = 0; i < show; i++) nodes[li].push([xs[li], 25 + gap * (i + .5)]); });
-    for (var li = 0; li < 3; li++) nodes[li].forEach(function (a, i) { nodes[li + 1].forEach(function (b, j) { if ((i + j) % (li === 0 ? 3 : 2) === 0)
-      s += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" class="nn-l" style="animation-delay:' + (((i * 7 + j * 3) % 20) / 10) + 's"/>'; }); });
-    nodes.forEach(function (L2, li) { L2.forEach(function (p, i) { s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (li === 3 ? 16 : 7) + '" class="nn-n' + (li === 3 ? " out" : "") + '" style="animation-delay:' + (li * .35 + i * .03) + 's"/>'; }); });
-    var names = ["HighBP", "HighChol", "CholCheck", "BMI", "Smoker", "Stroke", "Heart", "Activity", "Fruits", "Veggies", "GenHlth", "DiffWalk", "Sex", "Age"];
-    nodes[0].forEach(function (p, i) { s += '<text x="' + (p[0] - 14) + '" y="' + (p[1] + 4) + '" text-anchor="end" class="nn-t" direction="ltr">' + names[i] + "</text>"; });
-    s += '<text x="' + xs[3] + '" y="' + (nodes[3][0][1] + 40) + '" text-anchor="middle" class="nn-t b">' + T("ai_out") + "</text>";
-    ["14", "32", "16", "1"].forEach(function (n, li) { s += '<text x="' + xs[li] + '" y="' + (H - 4) + '" text-anchor="middle" class="nn-t b" direction="ltr">' + n + "</text>"; });
-    return s + "</svg>";
-  }
+  // Build the home page: headline, Oman statistics, charts and feature cards.
   function renderHome() {
     var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["labai", "ti-flask", "f_labai"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
     var icons = { labai: "🔬", quiz: "❤", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
@@ -105,13 +103,16 @@
       '<section class="block alt"><div class="wrap"><h2 class="center reveal">' + T("features_title") + '</h2><div class="grid3">' +
       feats.map(function (f) { return '<a class="card hov link reveal" href="#' + f[0] + '"><div class="icon">' + icons[f[0]] + "</div><h3>" + T(f[2]) + "</h3><div class='small'>" + T(f[2] + "_t") + "</div></a>"; }).join("") +
       "</div></div></section>";
+    // One animated statistic tile.
     function stat(n, d, s, k, w) { return '<div class="stat"><span class="n"><span class="count" data-to="' + n + '" data-d="' + d + '" data-s="' + s + '">0</span></span><div class="l">' + T(k) + '</div><div class="bar"><i data-w="' + w + '"></i></div></div>'; }
   }
 
   /* ---------------- QUIZ ---------------- */
   var ans = {}, step = 1, lastX = null, lastP = 0, extra = {};
   var YN2 = ["HighBP", "HighChol", "CholCheck", "Stroke", "HeartDiseaseorAttack", "DiffWalk"], YN3 = ["PhysActivity", "Fruits", "Veggies", "Smoker"];
+  // One yes/no question of the risk quiz.
   function yn(k) { return '<div class="q"><label class="t">' + T("q_" + k) + '</label><div class="opts" data-k="' + k + '"><button data-v="1" class="' + (ans[k] === 1 ? "sel" : "") + '">' + T("yes") + '</button><button data-v="0" class="' + (ans[k] === 0 ? "sel" : "") + '">' + T("no") + "</button></div></div>"; }
+  // Build the 3-step risk quiz (body, health, lifestyle + optional lab results).
   function renderQuiz() {
     var gh = window.STR.gh[L], sym = window.STR.sym[L], h = "";
     h += '<section class="block"><div class="wrap" style="max-width:760px"><h2>' + T("quiz_title") + '</h2><p class="small">' + T("quiz_intro") + "</p>";
@@ -143,12 +144,15 @@
     if ($("#qback")) $("#qback").onclick = function () { saveStep(); step--; renderQuiz(); };
     $("#qnext").onclick = next;
   }
+  // Show BMI live while the user types height and weight.
   function bmiLive() { var h = +$("#hgt").value, w = +$("#wgt").value; $("#bmiOut").textContent = h > 0 && w > 0 ? (w / Math.pow(h / 100, 2)).toFixed(1) : "—"; $("#qerr").textContent = ""; }
+  // Save the answers of the current quiz step.
   function saveStep() {
     if (step === 1) { ans.age = +$("#age").value; ans.h = +$("#hgt").value; ans.w = +$("#wgt").value; }
     if (step === 3) { extra = { fpg: $("#fpg").value, a1c: $("#a1c").value, rpg: $("#rpg").value, unit: $("#unit").value, open: $("details.opt").open,
       sym: $$(".sym").filter(function (c) { return c.checked; }).map(function (c) { return +c.value; }) }; }
   }
+  // Validate the current step, then go to the next one or compute the result.
   function next() {
     saveStep(); var e = $("#qerr");
     if (step === 1) {
@@ -161,18 +165,24 @@
     if (step === 3) { if (YN3.some(function (k) { return ans[k] === undefined; })) { e.textContent = T("e_ans"); return; } computeResult(); location.hash = "result"; return; }
     step++; renderQuiz(); window.scrollTo(0, 0);
   }
+  // Convert age in years to the CDC dataset's 13 age groups.
   function ageCat(a) { return a < 25 ? 1 : Math.min(13, Math.floor((a - 25) / 5) + 2); }
+  // Turn the quiz answers into the 14 inputs the neural network was trained on.
   function vec(o) {
     var bmi = o.w / Math.pow(o.h / 100, 2);
     return { HighBP: o.HighBP, HighChol: o.HighChol, CholCheck: o.CholCheck, BMI: Math.round(bmi), Smoker: o.Smoker, Stroke: o.Stroke, HeartDiseaseorAttack: o.HeartDiseaseorAttack,
       PhysActivity: o.PhysActivity, Fruits: o.Fruits, Veggies: o.Veggies, GenHlth: o.GenHlth, DiffWalk: o.DiffWalk, Sex: o.Sex, Age: ageCat(o.age) };
   }
+  // Run the neural network and return the risk as a percentage.
   function P(x) { return M.predict(x) * 100; }
+  // Compute the risk from the answers and show the result page.
   function computeResult() { lastX = vec(ans); lastP = P(lastX); renderResult(); }
 
   /* ---------------- RESULT ---------------- */
   var HEALTHY = { HighBP: 0, HighChol: 0, Smoker: 0, Stroke: 0, HeartDiseaseorAttack: 0, PhysActivity: 1, Fruits: 1, Veggies: 1, DiffWalk: 0 };
+  // Risk level from probability: <30% low, <60% medium, else high.
   function level(p) { return p < 30 ? "low" : p < 60 ? "mid" : "high"; }
+  // Classify typed HbA1c / fasting / OGTT values with ADA 2026 thresholds.
   function labClass() {
     var k = extra.unit === "mmol" ? 18 : 1, f = parseFloat(extra.fpg) * k, a = parseFloat(extra.a1c), r = parseFloat(extra.rpg) * k, out = [];
     if (f > 0) out.push([T("fpg"), Math.round(f) + " mg/dL", f >= 126 ? 2 : f >= 100 ? 1 : 0]);
@@ -180,18 +190,21 @@
     if (r > 0) out.push([T("rpg"), Math.round(r) + " mg/dL", r >= 200 ? 2 : r >= 140 ? 1 : 0]);
     return out;
   }
+  // SVG semicircle gauge for the risk percentage.
   function gauge(p) {
     var len = Math.PI * 90, col = p < 30 ? "#3B6D11" : p < 60 ? "#BA7517" : "#A32D2D";
     return '<svg class="gauge" viewBox="0 0 220 130"><path d="M20 115 A90 90 0 0 1 200 115" fill="none" stroke="#F1EFE8" stroke-width="18" stroke-linecap="round"/>' +
       '<path class="fg" id="gfg" d="M20 115 A90 90 0 0 1 200 115" fill="none" stroke="' + col + '" stroke-width="18" stroke-linecap="round" stroke-dasharray="' + len + '" stroke-dashoffset="' + len + '"/>' +
       '<text x="110" y="100" text-anchor="middle" font-size="40" font-weight="800" fill="#2c2c2a" id="gnum" direction="ltr">0%</text><text x="110" y="124" text-anchor="middle" font-size="13" fill="#888780">' + T("risk_idx") + "</text></svg>";
   }
+  // Animate the gauge needle and number to a new percentage.
   function setGauge(p, animateFrom) {
     var len = Math.PI * 90, g = $("#gfg"), n = $("#gnum"); if (!g) return;
     g.style.stroke = p < 30 ? "#3B6D11" : p < 60 ? "#BA7517" : "#A32D2D";
     requestAnimationFrame(function () { g.setAttribute("stroke-dashoffset", len * (1 - p / 100)); });
     var from = animateFrom || 0, t0 = null; (function st(t) { if (!t0) t0 = t; var q = Math.min((t - t0) / 1400, 1), e = 1 - Math.pow(1 - q, 3); n.textContent = Math.round(from + (p - from) * e) + "%"; if (q < 1) requestAnimationFrame(st); })(performance.now());
   }
+  // Explain the result: how much each answer raises the risk compared with its healthy value.
   function factors(x, p) {
     var list = [];
     Object.keys(HEALTHY).concat(["BMI", "GenHlth"]).forEach(function (k) {
@@ -201,9 +214,10 @@
     });
     return list.sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
   }
+  // Build the result page: gauge, top factors, lab results, doctor advice and the What-if tool.
   function renderResult() {
     if (!lastX) return;
-    var p = lastP, lv = level(p), labs = labClass(), sym = extra.sym || [], docs = [], tips = window.STR.tips[L];
+    var p = lastP, lv = level(p), labs = labClass(), sym = extra.sym || [], docs = [];
     if (sym.length) docs.push(T("doc_sym"));
     var worst = labs.reduce(function (m, l) { return Math.max(m, l[2]); }, -1);
     if (worst === 2) docs.push(T("doc_lab"));
@@ -222,7 +236,6 @@
       '<input type="range" id="wiR" min="' + Math.max(35, ans.w - 40) + '" max="' + (ans.w + 20) + '" step="1" value="' + ans.w + '"></div><div class="chk">' +
       ["PhysActivity", "Fruits", "Veggies"].map(function (k) { return '<label><input type="checkbox" class="wi" data-k="' + k + '"' + (lastX[k] ? " checked" : "") + ">" + T("q_" + k).replace("؟", "").replace("?", "") + "</label>"; }).join("") +
       '</div><div class="mt" style="font-size:18px">' + T("wi_now") + ': <b id="wiP" class="ltr" style="font-size:26px;color:var(--red)">' + Math.round(p) + "%</b> <span id=\"wiD\" class=\"ltr\"></span></div></div>";
-    // (Omani-touch tips section removed at the team's request)
     h += '<div class="mt noprint"><button class="btn" onclick="window.print()">' + T("print") + '</button> <a class="btn ghost" href="#quiz" id="retake">' + T("retake") + "</a></div></div></section>";
     $("#p-result").innerHTML = h;
     setTimeout(function () { setGauge(p); $$("#p-result .factor i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); }, 150);
@@ -238,65 +251,18 @@
   }
 
 
-  /* ---------------- SMART PLATE ---------------- */
-  var FOODS = [ // carbs per typical portion (approx.)
-    { id: "Dates", e: "🌴", n: ["تمر (3 حبات)", "Dates (3)"], c: 20, gi: "h" }, { id: "Rice", e: "🍚", n: ["رز أبيض (كوب)", "White rice (1 cup)"], c: 45, gi: "h" },
-    { id: "Karak", e: "☕", n: ["كرك بسكر (كوب)", "Sweet karak (1 cup)"], c: 18, gi: "h" }, { id: "Harees", e: "🥣", n: ["هريس (كوب)", "Harees (1 cup)"], c: 30, gi: "m" },
-    { id: "Halwa", e: "🍮", n: ["حلوى عمانية (قطعة)", "Omani halwa (piece)"], c: 20, gi: "h" }, { id: "Bread", e: "🫓", n: ["خبز عربي (رغيف صغير)", "Arabic bread (small)"], c: 33, gi: "h" },
-    { id: "Luqaimat", e: "🍩", n: ["لقيمات (5 حبات)", "Luqaimat (5)"], c: 40, gi: "h" }, { id: "Salad", e: "🥗", n: ["سلطة خضار", "Vegetable salad"], c: 5, gi: "l" },
-    { id: "Soft Drink", e: "🥤", n: ["مشروب غازي (علبة)", "Soft drink (can)"], c: 35, gi: "h" }, { id: "Fish", e: "🐟", n: ["سمك مشوي", "Grilled fish"], c: 0, gi: "l" },
-    { id: "Shuwa", e: "🍖", n: ["شواء (لحم)", "Shuwa (meat)"], c: 2, gi: "l" }, { id: "Laban", e: "🥛", n: ["لبن (كوب)", "Laban (1 cup)"], c: 12, gi: "l" },
-    { id: "Mango", e: "🥭", n: ["منجا (كوب)", "Mango (1 cup)"], c: 25, gi: "m" }, { id: "Juice", e: "🧃", n: ["عصير (كوب)", "Juice (1 cup)"], c: 26, gi: "h" }];
-  var plate = {};
-  function renderPlate() {
-    $("#p-plate").innerHTML = '<section class="block"><div class="wrap" style="max-width:960px"><h2>' + T("pl_title") + "</h2><p>" + T("pl_intro") + '</p><div class="grid2"><div class="card">' +
-      '<label class="btn">📷 ' + T("pl_photo") + '<input type="file" accept="image/*" capture="environment" id="pfile" hidden></label><canvas id="pcv" style="display:none;max-width:100%;border-radius:12px;margin-top:10px"></canvas><div id="pai" class="mt"></div>' +
-      '<p class="small mt">' + T("pl_pick") + '</p><div class="chk" id="pfoods">' + FOODS.map(function (f) { return '<button type="button" class="lang" data-f="' + f.id + '" style="font-weight:500;padding:6px 12px">' + f.e + " " + f.n[L] + "</button>"; }).join("") + "</div></div>" +
-      '<div class="card"><h3>' + T("pl_plate") + '</h3><div id="plist"></div><div id="psum"></div></div></div><p class="small mt">' + T("pl_note") + "</p></div></section>";
-    $$("#pfoods button").forEach(function (b) { b.onclick = function () { addFood(b.dataset.f); }; });
-    $("#pfile").onchange = function (e) {
-      var f = e.target.files[0]; if (!f) return; var img = new Image(), cv = $("#pcv");
-      img.onload = function () {
-        var w = Math.min(520, img.width), sc = w / img.width; cv.width = w; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block";
-        $("#pai").innerHTML = '<span class="spinner"></span> ' + T("sr_ai_load");
-        tmModel("food").then(function (m) {
-          if (!m) { $("#pai").innerHTML = '<div class="alert amber">' + T("pl_nomodel") + "</div>"; return; }
-          return tmPredict(m, cv).then(function (top) {
-            var food = FOODS.filter(function (x) { return x.id === top.className; })[0], pc = Math.round(top.probability * 100);
-            if (top.className === "Other" || !food) { $("#pai").innerHTML = '<div class="alert doc"><b>⚕ ' + T("pl_other") + "</b></div>"; return; }
-            if (top.probability < .7) { $("#pai").innerHTML = '<div class="alert amber">' + T("pl_low") + ' <span class="small ltr">(' + esc(top.className) + " " + pc + "%)</span></div>"; return; }
-            $("#pai").innerHTML = '<div class="alert green">🤖 ' + T("pl_ai") + ": <b>" + food.e + " " + food.n[L] + '</b> <span class="small ltr">' + pc + "%</span></div>"; addFood(food.id);
-          });
-        });
-      };
-      img.src = URL.createObjectURL(f);
-    };
-    drawPlate();
-  }
-  function addFood(id) { plate[id] = (plate[id] || 0) + 1; drawPlate(); }
-  function drawPlate() {
-    if (!$("#plist")) return; var ids = Object.keys(plate).filter(function (k) { return plate[k] > 0; });
-    if (!ids.length) { $("#plist").innerHTML = '<p class="small">' + T("pl_empty") + "</p>"; $("#psum").innerHTML = ""; return; }
-    var total = 0, top = null;
-    $("#plist").innerHTML = ids.map(function (id) { var f = FOODS.filter(function (x) { return x.id === id; })[0], c = f.c * plate[id]; total += c; if (!top || c > top[1]) top = [id, c];
-      return '<div class="factor"><span>' + f.e + " " + f.n[L] + '</span><button class="lang" data-m="' + id + '">−</button><b class="ltr">×' + plate[id] + '</b><button class="lang" data-p="' + id + '">+</button><b style="min-width:70px;text-align:end">' + c + " " + T("pl_g") + "</b></div>"; }).join("");
-    $$("#plist [data-p]").forEach(function (b) { b.onclick = function () { addFood(b.dataset.p); }; });
-    $$("#plist [data-m]").forEach(function (b) { b.onclick = function () { plate[b.dataset.m]--; drawPlate(); }; });
-    var lv = total < 45 ? "low" : total < 75 ? "mid" : "high", col = { low: "#3B6D11", mid: "#BA7517", high: "#A32D2D" }[lv], pct = Math.min(100, total / 120 * 100), tips = [];
-    if (plate.Rice && top[0] === "Rice") tips.push(T("pl_tip_rice")); if (plate["Soft Drink"] || plate.Juice) tips.push(T("pl_tip_drink")); if (plate.Dates > 1) tips.push(T("pl_tip_dates")); if (lv !== "low") tips.push(T("pl_tip_walk"));
-    var log = []; try { log = JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) {} var last = log.length ? log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }) : null, cx = "";
-    if (last && Date.now() - last.ts < 864e5) { if (last.v < 70) cx = '<div class="alert doc mt"><b>⚕ ' + last.v + ' mg/dL</b>' + T("pl_cx_low") + "</div>"; else if (last.v > 180 && lv !== "low") cx = '<div class="alert doc mt"><b>⚕ ' + last.v + ' mg/dL</b>' + T("pl_cx_high") + "</div>"; }
-    $("#psum").innerHTML = '<div class="mt"><b>' + T("pl_total") + ': <span style="font-size:24px;color:' + col + '">' + total + " " + T("pl_g") + '</span></b><div class="bar" style="height:12px"><i style="width:' + pct + "%;background:" + col + '"></i></div><div style="color:' + col + ';font-weight:700;margin-top:6px">' + T("pl_lv_" + lv) + "</div></div>" +
-      tips.map(function (t) { return '<div class="alert amber" style="margin:8px 0">' + t + "</div>"; }).join("") + cx;
-  }
   /* ---------------- MEASURE (how sugar is measured) ---------------- */
   var REF = [ // approximate dipstick glucose pad colours (mg/dL in urine)
     { k: "Negative", lab: "neg", mg: 0, c: [70, 190, 215] }, { k: "Trace", lab: "Trace", mg: 100, c: [110, 190, 170] },
     { k: "1+", lab: "+", mg: 250, c: [120, 170, 110] }, { k: "2+", lab: "++", mg: 500, c: [125, 145, 75] },
     { k: "3+", lab: "+++", mg: 1000, c: [130, 110, 55] }, { k: "4+", lab: "++++", mg: 2000, c: [110, 75, 40] }];
+  // CSS colour from an [r,g,b] array.
   function rgb(c) { return "rgb(" + c.join(",") + ")"; }
+  // Label shown for a urine-strip reference colour.
   function refLabel(r) { return r.lab === "neg" ? T("neg") : r.lab; }
+  // Expected urine-strip level for a blood glucose value (kidney threshold ~180 mg/dL).
   function bloodToLevel(b) { return b < 180 ? 0 : b < 200 ? 1 : b < 250 ? 2 : b < 300 ? 3 : b < 350 ? 4 : 5; }
+  // Interactive lesson: how glucose is measured (enzymes, kidney threshold, strip colour).
   function renderMeasure() {
     var h = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("m_title") + "</h2>" +
       '<div class="card reveal"><h3>' + T("m_pan") + "</h3><p>" + T("m_pan_t") + "</p></div>" +
@@ -323,7 +289,9 @@
 
   /* ---------------- Teachable Machine loader ---------------- */
   var TM = {}, tmLibs = null;
+  // Load an external script once and return a promise.
   function loadScript(src) { return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  // Load our Teachable Machine image model if its files exist (offline fallback when Gemini is unavailable).
   function tmModel(name) {
     if (TM[name] !== undefined) return Promise.resolve(TM[name]);
     var base = "models/" + name + "/";
@@ -333,6 +301,7 @@
     }).then(function () { return window.tmImage.load(base + "model.json", base + "metadata.json"); })
       .then(function (m) { TM[name] = m; return m; }, function () { TM[name] = null; return null; });
   }
+  // Top class and probability from a Teachable Machine model.
   function tmPredict(m, el) { return m.predict(el).then(function (ps) { ps.sort(function (a, b) { return b.probability - a.probability; }); return ps[0]; }); }
 
   /* ---------------- STRIP READER ---------------- */
@@ -342,7 +311,9 @@
     var f = function (t) { return t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; };
     return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
   }
+  // Colour difference (ΔE) between two colours, used to match the strip pad to the chart.
   function dE(a, b) { a = lab(a); b = lab(b); return Math.sqrt(Math.pow((a[0] - b[0]) * .5, 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2)); }
+  // Urine-strip reader: Gemini reads the photo; tapping the pad gives a colour-matching second opinion.
   function renderStrip() {
     $("#p-strip").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("sr_title") + "</h2><p>" + T("sr_intro") + '</p><div class="card">' +
       '<label class="btn">📷 ' + T("sr_upload") + '<input type="file" accept="image/*" capture="environment" id="sfile" hidden></label>' +
@@ -401,8 +372,10 @@
 
   /* ---------------- MEDICINE CHECKER ---------------- */
   function norm(s) { return String(s).toLowerCase().replace(/[ً-ٟـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^a-z0-9؀-ۿ+ ]/g, " ").replace(/\s+/g, " ").trim(); }
+  // Levenshtein edit distance, so small spelling mistakes still find the medicine.
   function lev(a, b) { var m = [], i, j; for (i = 0; i <= b.length; i++) m[i] = [i]; for (j = 0; j <= a.length; j++) m[0][j] = j;
     for (i = 1; i <= b.length; i++) for (j = 1; j <= a.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (b[i - 1] === a[j - 1] ? 0 : 1)); return m[b.length][a.length]; }
+  // Find a medicine in our 31-medicine database by brand, generic or Arabic name (tolerates typos).
   function findMed(q, strict) {
     q = norm(q); if (q.length < 3) return null; var words = q.split(" "), best = null, bestScore = 99;
     window.MEDS.forEach(function (m) {
@@ -418,6 +391,7 @@
     return best;
   }
   var EFF = { raise: ["r", "🔺"], lower: ["a", "🔻"], mask: ["a", "⚠️"], mixed: ["a", "↕"], none: ["g", "✅"], caution: ["a", "⚠️"] };
+  // Card for a medicine from our reviewed database: effect on sugar, why, sources, advice for the latest reading.
   function medCard(m, how) {
     var e = EFF[m.e];
     return '<div class="card mt"><div class="small">' + (how || "") + '</div><h3>' + esc(m.n[L ? 0 : 1]) + ' <span class="small ltr">' + esc(m.n[L ? 1 : 0]) + '</span></h3><span class="pill ' + e[0] + '">' + e[1] + " " + T("eff_" + m.e) + '</span><p class="mt"><b>' + T("md_why") + "</b> " + m.t[L] + '</p><div class="small">' + T("md_src") + ": " +
@@ -437,12 +411,14 @@
     return '<div class="alert ' + cls + ' mt"><b>' + (cls === "doc" ? "⚕ " : "📈 ") + T("cx_title") + '</b><div class="small">' + T("cx_last") + ' <span class="ltr" style="font-weight:800">' + v + ' mg/dL</span> · <span class="ltr">' + when + "</span> " + (old ? T("cx_old") : "") +
       "</div><div style=\"margin-top:6px\">" + T(key) + '</div><div class="small" style="margin-top:6px"><b style="display:inline">⚕ ' + T("cx_doc") + "</b></div></div>";
   }
+  // Standard 'not found / ask your doctor' message.
   function notFound(title, txt, extraHtml) { return '<div class="alert doc mt"><b>⚕ ' + T(title) + "</b>" + T(txt) + (extraHtml || "") + "</div>"; }
 
   /* ---------------- openFDA live label search (250K+ official labels) ---------------- */
   var FDA_FIELDS = ["boxed_warning", "warnings_and_cautions", "warnings", "precautions", "adverse_reactions", "drug_interactions", "do_not_use", "ask_doctor", "stop_use"];
   var RX = { mask: /mask\w*[^.]{0,60}hypoglyc|hypoglyc[^.]{0,60}mask/i, hypo: /hypoglyc|low blood (sugar|glucose)|decrease\w* (in )?blood (glucose|sugar)/i,
     hyper: /hyperglyc|increase\w* (in )?blood (glucose|sugar)|elevat\w* (blood )?glucose|loss of glyc\w* control|new.onset diabetes|worsen\w* (of )?(glyc|diabet)/i };
+  // Search official FDA drug labels (openFDA) and detect sentences about raising/lowering blood sugar.
   function fdaLookup(q) {
     q = String(q).trim().replace(/["\\]/g, ""); if (!/^[a-z0-9 \-]{3,40}$/i.test(q)) return Promise.resolve(null);
     var search = 'openfda.brand_name:"' + q + '" openfda.generic_name:"' + q + '"';
@@ -458,6 +434,7 @@
       return { brand: (o.brand_name || [q])[0], generic: (o.generic_name || [""])[0], setid: d.set_id, e: e, ex: ex };
     });
   }
+  // Card showing an FDA label result with quoted sentences and a DailyMed link.
   function fdaCard(f, how) {
     var e = f.e === "nolabel" ? ["g", "📄"] : EFF[f.e];
     return '<div class="card mt"><div class="small">' + (how || "") + " " + T("md_fda_src") + '</div><h3 class="ltr" style="text-align:start">' + esc(f.brand) + (f.generic ? ' <span class="small">(' + esc(f.generic) + ")</span>" : "") + '</h3><span class="pill ' + e[0] + '">' + e[1] + " " + T(f.e === "nolabel" ? "eff_nolabel" : "fda_" + f.e) + "</span>" +
@@ -468,6 +445,7 @@
 
   /* ---------------- Gemini: identify any medicine (typed name in Arabic/English, or a photo of the box) ---------------- */
   function TT(a) { return a[L]; }
+  // True when Gemini is reachable (proxy configured).
   function aiOn() { return !!(window.GR_VISION && window.GR_AI_ON && window.GR_AI_ON()); }
   var MED_PROMPT = "You help a diabetes-awareness website in Oman. INPUT. Identify the medicine. " +
     "Return ONLY JSON: {\"found\":true|false,\"brand\":\"brand name as written\",\"active\":[\"active ingredient generic name in English\"],\"strength\":\"e.g. 500 mg or empty\"," +
@@ -476,6 +454,7 @@
     "effect meaning: raise = can raise blood glucose (e.g. steroids, some decongestants, thiazides); lower = can lower blood glucose / cause hypoglycemia (diabetes medicines, some antibiotics); " +
     "mask = can hide symptoms of low sugar (beta-blockers); mixed = both; none = no known meaningful effect at normal doses; unknown = not sure. Base it on official drug labels. " +
     "Never give doses or tell anyone to start or stop a medicine. If it is not a medicine or you cannot read/identify the active ingredient, set found=false.";
+  // Card for a medicine identified by Gemini (not in our database), plus official FDA quotes when found.
   function aiMedCard(o, how) {
     var eff = EFF[o.effect] ? o.effect : null, e = eff ? EFF[eff] : ["a", "❔"];
     return '<div class="card mt"><div class="small">' + (how || "") + '</div><h3><span class="ltr">' + esc(o.brand || (o.active || []).join(", ")) + "</span>" +
@@ -503,6 +482,7 @@
       }, function () {});
     }, function (err) { console.warn("Gemini meds:", err); onFail(); });
   }
+  // Search FDA labels for a typed English name (used when Gemini is unavailable).
   function searchFDA(q, how) {
     var arabic = /[\u0600-\u06ff]/.test(q);
     if (arabic) { $("#mres").innerHTML = notFound("md_notfound", "md_notfound_t", '<div class="small mt">' + T("md_ar_hint") + "</div>"); return; }
@@ -510,6 +490,7 @@
     fdaLookup(q).then(function (f) { $("#mres").innerHTML = f ? fdaCard(f, how) : notFound("md_notfound", "md_notfound_t"); },
       function () { $("#mres").innerHTML = notFound("md_notfound", "md_notfound_t", '<div class="small mt">' + T("md_fda_fail") + "</div>"); });
   }
+  // Build the medicine checker: search box, photo button, active-ingredient tip and examples.
   function renderMeds() {
     var chips = ["Panadol", "BBC", "Prednisolone", "Actifed", "Amaryl", "Inderal", "Glucophage", "Ventolin", "Lipitor", "Brufen"];
     $("#p-meds").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("md_title") + "</h2><p>" + T("md_intro") + '</p><p class="small">' + T("md_count") + '</p><div class="alert amber">' + T("md_safety") + '</div><div class="card">' +
@@ -547,6 +528,7 @@
     };
   }
   var ocrLib = null;
+  // Offline fallback: read text from the box photo with Tesseract OCR and search for the medicine.
   function runOCR(cv) {
     $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + T("md_ocr") + "</div>";
     ocrLib = ocrLib || loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
@@ -567,7 +549,9 @@
 
   /* ---------------- GLUCOSE LOG ---------------- */
   var store = { get: function () { try { return JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) { return memLog; } }, set: function (v) { memLog = v; try { localStorage.setItem("gr_log", JSON.stringify(v)); } catch (e) {} } }, memLog = [];
+  // Is a reading inside the ADA target range for its time of day?
   function inTarget(e) { return e.t <= 1 ? e.v >= 80 && e.v <= 130 : e.t === 2 ? e.v >= 70 && e.v < 180 : e.v >= 70 && e.v <= 180; }
+  // Build the glucose log: add a reading, meter photo, WhatsApp sharing.
   function renderLog() {
     var lt = window.STR.lt[L], now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     $("#p-log").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("lg_title") + "</h2><p>" + T("lg_intro") + '</p><div class="card"><div class="row" style="align-items:flex-end">' +
@@ -596,8 +580,11 @@
       location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent(waText(log));
     };
   }
+  // Saved WhatsApp number (from this page or the SOS page).
   function waNum() { try { return localStorage.getItem("gr_wa_log") || localStorage.getItem("gr_family") || ""; } catch (e) { return ""; } }
+  // Clean and remember the WhatsApp number on this device.
   function saveWa(v) { var n = String(v || "").replace(/[^\d+]/g, ""); try { if (n) localStorage.setItem("gr_wa_log", n); } catch (e) {} return n; }
+  // WhatsApp message: latest reading, 7-day average, lows/highs and the last 10 readings.
   function waText(log) {
     var lt = window.STR.lt[L], last = log[log.length - 1], week = log.filter(function (e) { return e.ts > Date.now() - 7 * 864e5; }), src = week.length ? week : log;
     var avg = Math.round(src.reduce(function (a, e) { return a + e.v; }, 0) / src.length), lows = src.filter(function (e) { return e.v < 70; }).length, highs = src.filter(function (e) { return e.v > 250; }).length;
@@ -610,6 +597,7 @@
     lines.push("", L ? "Sent from GlucoRisk Oman: " : "أُرسلت من GlucoRisk Oman: ", "https://sakereyad123-a11y.github.io/glucorisk-oman/");
     return lines.join("\n");
   }
+  // Draw the glucose chart, summary, alerts and table of readings.
   function drawLog(latest) {
     if (!$("#lchart")) return;
     var log = store.get(), lt = window.STR.lt[L], al = "";
@@ -640,6 +628,7 @@
 
   /* ---------------- ABOUT ---------------- */
 
+  // About page card: Lab AI models, data and cross-validation vs test comparison.
   function labAICard() {
     var LM = window.LAB_MODELS; if (!LM) return "";
     var A = LM.A, B = LM.B, row = function (k, best, v) { return "<tr" + (k === best ? ' style="font-weight:700;background:#FCEBEB"' : "") + '><td class="ltr">' + k + (k === best ? " ✓" : "") + '</td><td class="ltr">' + v.cv.toFixed(3) + '</td><td class="ltr">' + v.test.toFixed(3) + "</td></tr>"; },
@@ -655,6 +644,7 @@
         '<div class="small ltr">MAE ' + B.metrics.mae.toFixed(1) + " · fast-progression AUC " + B.metrics.auc_top_third.toFixed(2) + " · CV R² " + B.metrics.cv_r2.toFixed(2) + "</div></div></div>" +
       '<p class="small mt"><a href="#labai">' + (L ? "Try them →" : "جرّبهم ←") + '</a> · <span class="ltr">notebook/train_lab_models.py</span></p></div>';
   }
+  // Build the About page: data, models, results, figures, safety rules and sources.
   function renderAbout() {
     var c = M.comparison, rows = Object.keys(c).map(function (k) { var r = c[k]; return "<tr" + (k === "Neural Network" ? ' style="font-weight:700;background:#FCEBEB"' : "") + '><td class="ltr">' + k + '</td><td class="ltr">' + r.auc.toFixed(3) + '</td><td class="ltr">' + (r.recall * 100).toFixed(1) + '%</td><td class="ltr">' + (r.precision * 100).toFixed(1) + '%</td><td class="ltr">' + (r.accuracy * 100).toFixed(1) + "%</td></tr>"; }).join("");
     var li = function (k) { return "<ul>" + window.STR[k][L].map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>"; };
@@ -687,7 +677,8 @@
   }
 
   /* ---------------- boot ---------------- */
-  window.GR = { T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
+  window.GR = { findMed: findMed /* used by tests/ */, T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
+  // Render every page (called at start and when the language changes).
   function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderLabAI) window.renderLabAI(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); if (window.addFamilyCard) window.addFamilyCard(); if (window.renderFamily && location.hash === "#family") window.renderFamily(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };

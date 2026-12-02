@@ -1,9 +1,93 @@
 ==================================================================
  GlucoRisk Oman — Full Source Code (for review) — updated 2026-12-02
- Live site: https://sakereyad123-a11y.github.io/glucorisk-oman/
- Order: page → settings → app logic → AI features → training code → server proxy → trained weights
+ Live site: https://sakereyad123-a11y.github.io/glucorisk-oman/   Tests: .../tests/
+ Order: page → settings → app logic → AI features → training code → tests → server proxy → trained weights
  Note: model.js / chat_model.js are machine-generated trained weights (shortened here).
 ==================================================================
+
+##################################################################
+# FILE: README.md   (80 lines)
+##################################################################
+# GlucoRisk Oman 🩸 C₆H₁₂O₆
+
+**Live site:** https://sakereyad123-a11y.github.io/glucorisk-oman/ · **Automated tests:** https://sakereyad123-a11y.github.io/glucorisk-oman/tests/
+
+> 📚 Sources, datasets, training data and usage tips: [RESOURCES.md](RESOURCES.md) · 📄 Technical report: [docs/GlucoRisk_Oman_Technical_Report.pdf](docs/GlucoRisk_Oman_Technical_Report.pdf) · 💻 All code in one file: [docs/GlucoRisk_Oman_Full_Code.txt](docs/GlucoRisk_Oman_Full_Code.txt)
+
+AI-powered **type 2 diabetes awareness website for Oman** (Arabic / English).
+Half of the people with diabetes in Oman don't know they have it (IDF Diabetes Atlas, 11th ed.). GlucoRisk tells a person in one minute whether they should get a blood test, and helps people who already have diabetes with their readings, lab reports and medicines.
+
+## AI models
+
+**Trained by our team** (training code + data in this repo, reproducible):
+
+| Model | Data | Result on unseen test data | Code |
+|---|---|---|---|
+| Risk neural network (Keras, 14→32→16→1) | CDC Diabetes Health Indicators, UCI #891 — 253,680 adults | AUC 0.823 · recall 78.6% | `notebook/train.ipynb` |
+| Abdulmalik chatbot (char n-gram TF-IDF + logistic regression, 29 intents) | 526 sentences we wrote (Gulf Arabic, MSA, English) → 2,402 examples | 3-fold CV accuracy 66%; unsure questions go to Gemini | `notebook/train_chatbot.py` |
+| Lab AI 1 — diabetes estimate from lab numbers (logistic regression; beat a 6→12→8→1 neural network on CV) | Pima Indians Diabetes Database (NIDDK) — 768 people | AUC 0.81 · recall 76% | `notebook/train_lab_models.py` |
+| Lab AI 2 — diabetes progression after one year (ridge regression; compared with a neural network) | Efron et al. 2004 — 442 patients | R² 0.45 · fast-progression AUC 0.84 | `notebook/train_lab_models.py` |
+
+**Pre-trained services we use:** Google Gemini (vision + text, through our own secret proxy) reads lab reports, glucose-meter screens, medicine boxes and urine strips, and answers chatbot questions our model is unsure about · openFDA drug-label search · Tesseract.js OCR (offline fallback).
+`models/strip` and `models/meds` are optional slots for Teachable Machine image models; they are **not trained yet**, and the site works without them.
+
+## Features
+Risk calculator with "What if?" · lab-report reader → Lab AI · medicine checker (31 reviewed medicines + FDA labels + Gemini, advice based on the latest reading) · glucose log with chart, meter-photo reading and WhatsApp sharing · **family mode** (relatives follow readings with low/high alerts) · low-sugar SOS guide (15-15 rule, timer, call 9999) · urine-strip reader · "how sugar is measured" lesson · Abdulmalik, the pixel-art nurse chatbot.
+
+**Safety:** the site tells the user to see a doctor whenever symptoms are reported, a lab result is in the diabetes range, the result disagrees with the model, a reading is low/high, or an AI is not confident. It never tells anyone to start or stop a medicine.
+
+## How the code fits together
+```mermaid
+flowchart LR
+  U[User] --> UI[index.html + css]
+  UI --> APP[js/app.js<br>pages, quiz, meds, log]
+  UI --> EX[js/extra.js<br>lab reader, meter, SOS]
+  UI --> LAI[js/labai.js<br>Lab AI page]
+  UI --> FAM[js/family.js<br>family mode]
+  UI --> CH[js/chat.js<br>Abdulmalik]
+  APP --> M1[(js/model.js<br>Keras weights)]
+  LAI --> M2[(js/lab_models.js<br>scikit-learn weights)]
+  CH --> M3[(js/chat_model.js<br>chatbot weights)]
+  APP --> DB[(js/meds.js<br>31 medicines)]
+  APP --> FDA[openFDA API]
+  EX & APP & CH --> CFG[js/config.js<br>GR_GEMINI]
+  CFG --> PX[server/gemini_proxy.gs<br>Apps Script: hides key]
+  FAM --> PX
+  PX --> GEM[Google Gemini]
+  NB[notebook/*.py, *.ipynb] -. trains & exports .-> M1 & M2 & M3
+```
+All models run **inside the browser** (the trained weights are exported to JavaScript), so the risk calculator, Lab AI and chatbot work without a server. Only Gemini features and family mode use the proxy.
+
+## Tests
+Open **[/tests/](https://sakereyad123-a11y.github.io/glucorisk-oman/tests/)** on the live site, or run `python tests/run_tests.py` (needs Playwright). 28 automated checks, including:
+- the browser versions of the Lab AI models give **the same numbers as scikit-learn** on held-out patients, and the chatbot agrees with scikit-learn on ≥95% of questions;
+- the risk network behaves sensibly (probability 0–1, rises with age and BMI);
+- medicine search works in Arabic, English and with typos; every medicine has sources;
+- every text exists in Arabic and English; no API key is in the code.
+
+## Run / retrain
+- Site: static, no build. Open `index.html` or host on GitHub Pages.
+- Retrain: `notebook/train.ipynb` in Google Colab (downloads the CDC data); `cd notebook && python train_chatbot.py`; `python notebook/train_lab_models.py` (from the repo root). Each script exports the weights to `js/` and the test fixtures to `tests/`.
+- Gemini proxy: see the setup steps at the top of `server/gemini_proxy.gs`.
+
+## Structure
+```
+index.html, css/style.css
+js/config.js       proxy URL + GR_GEMINI()          js/i18n.js       all Arabic/English text
+js/app.js          pages: home, quiz, result, meds, log, strip, measure, about
+js/extra.js        lab reader, meter reader, SOS     js/labai.js      Lab AI page
+js/family.js       family mode                       js/chat.js       Abdulmalik
+js/model.js, js/lab_models.js, js/chat_model.js      trained weights (generated)
+js/meds.js         medicine database + sources       server/          Apps Script proxy
+notebook/          training code                     data/            datasets + exported databases (CSV)
+tests/             automated tests                   assets/          logo + training figures
+docs/              report + full code file
+```
+
+## Team
+[Team names — University — College]
+
+> Medical notice: awareness and early-estimate tool only, not a diagnosis. Models are trained on US data and may perform differently in Oman.
 
 ##################################################################
 # FILE: index.html   (47 lines)
@@ -16,7 +100,7 @@
 <title>GlucoRisk Oman</title>
 <meta name="description" content="GlucoRisk Oman — AI-powered type 2 diabetes risk calculator for Oman. حاسبة خطر الإصابة بالسكري بالذكاء الاصطناعي.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=2005">
+<link rel="stylesheet" href="css/style.css?v=2030">
 </head>
 <body dir="rtl">
 <header>
@@ -42,17 +126,17 @@
 </main>
 <footer class="disclaimer" id="disc"></footer>
 <noscript>This site needs JavaScript. / يحتاج الموقع تفعيل JavaScript.</noscript>
-<script src="js/config.js?v=2005"></script>
-<script src="js/model.js?v=2005"></script>
-<script src="js/i18n.js?v=2005"></script>
-<script src="js/meds.js?v=2005"></script>
-<script src="js/app.js?v=2005"></script>
-<script src="js/extra.js?v=2005"></script>
-<script src="js/lab_models.js?v=2005"></script>
-<script src="js/labai.js?v=2005"></script>
-<script src="js/family.js?v=2005"></script>
-<script src="js/chat_model.js?v=2005"></script>
-<script src="js/chat.js?v=2005"></script>
+<script src="js/config.js?v=2030"></script>
+<script src="js/model.js?v=2030"></script>
+<script src="js/i18n.js?v=2030"></script>
+<script src="js/meds.js?v=2030"></script>
+<script src="js/app.js?v=2030"></script>
+<script src="js/extra.js?v=2030"></script>
+<script src="js/lab_models.js?v=2030"></script>
+<script src="js/labai.js?v=2030"></script>
+<script src="js/family.js?v=2030"></script>
+<script src="js/chat_model.js?v=2030"></script>
+<script src="js/chat.js?v=2030"></script>
 </body>
 </html>
 
@@ -85,14 +169,13 @@ window.GR_GEMINI = function (model, body, signal) {
 window.GR_AI_ON = function () { var C = window.GR_CONFIG || {}; if (C.PROXY_URL || C.GEMINI_KEY) return true; try { return !!localStorage.getItem("gr_gkey"); } catch (e) { return false; } };
 
 ##################################################################
-# FILE: js/i18n.js   (256 lines)
+# FILE: js/i18n.js   (240 lines)
 ##################################################################
 // GlucoRisk Oman — every piece of text in Arabic and English: key: [Arabic, English]
 window.STR = {
   nav_home:["الرئيسية","Home"], nav_quiz:["احسب خطرك","Risk test"], nav_measure:["كيف يُقاس السكر؟","How sugar is measured"],
   nav_strip:["قارئ الشريط","Strip reader"], nav_meds:["فاحص الأدوية","Medicine checker"], nav_log:["سجل السكر","Glucose log"],
   nav_about:["عن النموذج","About the model"],
-
   hero_title:["نصف مرضى السكري في عُمان لا يعرفون أنهم مرضى","Half of the people with diabetes in Oman don't know they have it"],
   hero_lead:["اعرف خطر إصابتك بالسكري من النوع الثاني في دقيقة واحدة، بشبكة عصبية دربناها على بيانات 253,680 شخص.","Find out your type 2 diabetes risk in one minute, with a neural network we trained on 253,680 people."],
   hero_cta:["احسب خطرك ←","Check your risk →"], hero_cta2:["كيف يُقاس السكر؟","How is sugar measured?"],
@@ -170,20 +253,7 @@ window.STR = {
   doc_conflict:["نتيجة تحليلك تختلف عن تقدير النموذج. في هذه الحالة النموذج قد يكون مخطئاً، ونتيجة التحليل هي الأهم — راجع طبيبك.","Your lab result disagrees with the model's estimate. The model may be wrong here; trust the lab result and see your doctor."],
   doc_bmi:["قيمة BMI عندك خارج النطاق الذي تدرّب عليه النموذج غالباً، فقد تكون النتيجة غير دقيقة. يُفضَّل تقييم طبي.","Your BMI is outside the range the model mostly learned from, so the result may be inaccurate. A medical check is better."],
   doc_border:["مؤشرك قريب من الحد الفاصل بين مستويين، والنموذج أقل ثقة في هذه المنطقة. فحص دم بسيط يحسم الأمر.","Your index is close to the line between two levels, where the model is less certain. A simple blood test settles it."],
-  tips_title:["نصائح بطابع عُماني","Tips with an Omani touch"],
-  tips:[[
-    ["التمر","3 تمرات مع القهوة بدل الصحن. التمر مفيد لكن سكره عالٍ، والكمية هي الفرق."],
-    ["الرز","خلِّ الرز ربع الصحن، والنصف خضار، والربع بروتين (سمك أو دجاج). الرز الأسمر أفضل."],
-    ["الكرك","اطلب الكرك بدون سكر أو بنص سكر. كوبان يومياً بسكر كامل يضيفان سكراً كثيراً."],
-    ["المشي","امشِ 15–20 دقيقة بعد العشاء. العضلات النشيطة تسحب الجلوكوز من الدم."],
-    ["رمضان","إذا كان خطرك مرتفعاً: افحص قبل رمضان، وابدأ الإفطار بالماء وتمرة واحدة، ولا تؤخر السحور."],
-    ["الحلويات","الحلوى العمانية في المناسبات: قطعة صغيرة، ويُفضل بعد وجبة فيها بروتين."]],[
-    ["Dates","3 dates with coffee instead of a plateful. Dates are healthy but sugary — portion is what matters."],
-    ["Rice","Keep rice to a quarter of the plate, half vegetables, a quarter protein (fish or chicken). Brown rice is better."],
-    ["Karak","Order karak without sugar or with half. Two full-sugar cups a day add a lot of sugar."],
-    ["Walking","Walk 15–20 minutes after dinner. Active muscles pull glucose out of the blood."],
-    ["Ramadan","If your risk is high: get checked before Ramadan, break your fast with water and one date, and don't skip suhoor."],
-    ["Sweets","Omani halwa at occasions: a small piece, ideally after a meal with protein."]]],
+  
   print:["اطبع / احفظ PDF","Print / save PDF"], retake:["أعد الاختبار","Retake"],
 
   // measure
@@ -269,28 +339,27 @@ window.STR = {
   md_tip_t:["مهم جداً عند التصوير: خلِّ اسم المادة الفعالة واضحاً","Most important when photographing: make the active ingredient clear"],
   md_tip:["الموقع يتعرف على الدواء من اسم المادة الفعالة (مثل Paracetamol أو Metformin) المكتوب على العلبة، لأن هذا الاسم هو المستخدم في قاعدتنا وفي نشرات FDA. الاسم التجاري يختلف من بلد لبلد، أما المادة الفعالة فواحدة. صوّر الجهة المكتوب عليها المادة الفعالة، في إضاءة جيدة وبدون انعكاس.","The site identifies a medicine by its active ingredient (such as Paracetamol or Metformin) printed on the box, because that name is used in our database and in FDA labels. Brand names differ between countries; the active ingredient doesn't. Photograph the side showing it, in good light, without glare."],
   md_tip_ex:["مثال توضيحي: المادة الفعالة داخل الدائرة","Example: the active ingredient is circled"],
-  nav_plate:["الصحن الذكي","Smart plate"],
-  f_plate:["الصحن الذكي","Smart plate"], f_plate_t:["صوّر أكلك، والذكاء الاصطناعي يحسب السكريات ويقارنها بقراءة سكرك","Photograph your meal; the AI estimates its carbs and relates them to your sugar reading"],
-  pl_title:["🍽️ الصحن الذكي","🍽️ Smart plate"],
-  pl_intro:["صوّر وجبتك أو اختر الأكل من القائمة، ونحسب لك السكريات (الكربوهيدرات) التقريبية وتأثيرها على السكر.","Photograph your meal or pick foods from the list, and we'll estimate its carbohydrates and effect on blood sugar."],
-  pl_photo:["صوّر وجبتك","Photograph your meal"], pl_pick:["أو اختر من الأكل العُماني:","Or pick Omani foods:"],
-  pl_ai:["تعرّف عليه نموذج الذكاء الاصطناعي","Recognised by the AI model"], pl_low:["النموذج غير متأكد من الصورة — اختر الأكل من القائمة","The model isn't sure — pick the food from the list"],
-  pl_nomodel:["نموذج صور الأكل لم يُضف بعد — اختر الأكل من القائمة.","The food-photo model isn't added yet — pick from the list."],
-  pl_other:["الصورة لا تبدو أكلاً يعرفه النموذج — اختر من القائمة.","This doesn't look like a food the model knows — pick from the list."],
-  pl_plate:["صحنك","Your plate"], pl_empty:["الصحن فاضي. أضف أكلاً من القائمة أو صوّر وجبتك.","Your plate is empty. Add food from the list or photograph your meal."],
-  pl_total:["مجموع السكريات التقريبي","Estimated total carbs"], pl_g:["جرام","g"],
-  pl_lv_low:["وجبة خفيفة على السكر 👍","Light on blood sugar 👍"], pl_lv_mid:["وجبة متوسطة — انتبه للكمية","Moderate — watch the portions"], pl_lv_high:["وجبة ثقيلة على السكر","Heavy on blood sugar"],
-  pl_tip_rice:["الرز أكبر مصدر للسكريات في صحنك. خلّه ربع الصحن، والنص خضار.","Rice is the biggest carb source here. Keep it to a quarter of the plate, half vegetables."],
-  pl_tip_drink:["المشروب الغازي سكر سريع. بدّله بماي أو لبن.","Soft drinks are fast sugar. Swap for water or laban."],
-  pl_tip_dates:["3 تمرات تكفي مع القهوة.","Three dates are enough with coffee."],
-  pl_tip_walk:["امشِ 15 دقيقة بعد الأكل — العضلات تسحب السكر من الدم.","Walk 15 minutes after eating — muscles pull sugar from the blood."],
-  pl_cx_high:["آخر قراءة سكر عندك مرتفعة. الأفضل وجبة أخف من هذي، وقِس السكر بعد ساعتين.","Your latest reading is high. A lighter meal is better; check your sugar 2 hours after eating."],
-  pl_cx_low:["آخر قراءة عندك منخفضة (أقل من 70): عالج الهبوط أولاً بـ 15 جرام سكر سريع، ثم كل وجبتك.","Your latest reading is low (under 70): treat it first with 15 g of fast sugar, then eat your meal."],
-  pl_note:["الأرقام تقديرية وتختلف حسب الحجم وطريقة الطبخ (مصدر القيم: USDA FoodData Central وتقديرات للأطباق العُمانية). لا تحسب جرعة الأنسولين منها — اسأل طبيبك أو أخصائي التغذية.","Figures are estimates and vary with size and cooking (values: USDA FoodData Central and estimates for Omani dishes). Don't calculate insulin doses from them — ask your doctor or dietitian."],
-  ai_title:["🧠 كيف يفكر الذكاء الاصطناعي؟","🧠 How does the AI think?"],
-  ai_t:["إجاباتك تدخل 14 خلية، تمر على 32 ثم 16 خلية تعلّمت من 253,680 شخص، وتطلع في النهاية بمؤشر خطر واحد.","Your answers enter 14 neurons, pass through 32 then 16 neurons that learned from 253,680 people, and come out as one risk index."],
-  ai_in:["إجاباتك","Your answers"], ai_out:["مؤشر الخطر","Risk index"],
-  ai_models:["5 نماذج ذكاء اصطناعي في موقع واحد","5 AI models in one site"],
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   intro_skip:["تخطي","Skip"], intro_hi:["أهلاً في GlucoRisk Oman!","Welcome to GlucoRisk Oman!"],
   nav_labs:["اقرأ تحليلك","Read my lab report"], nav_labai:["مختبر الذكاء","Lab AI"],
   f_labai:["مختبر الذكاء الاصطناعي","Lab AI"], f_labai_t:["نموذجين دربناهم: هل عندي سكري؟ وكيف حالتي بعد سنة؟","Two models we trained: do I have diabetes? and my condition in a year"], nav_sos:["🆘 سكري نازل","🆘 Low sugar"],
@@ -340,7 +409,6 @@ window.STR = {
   ab_lim_t:[["البيانات أمريكية، ونسب السكري في عُمان أعلى، فقد يختلف الأداء هنا.","المؤشر ليس احتمالاً دقيقاً ولا تشخيصاً.","الإجابات ذاتية من المستخدم.","الأداة للبالغين فقط."],["The data is from the US, and diabetes rates in Oman are higher, so performance may differ here.","The index isn't an exact probability or a diagnosis.","Answers are self-reported.","The tool is for adults only."]],
   ab_team:["الفريق","The team"], ab_team_t:["[أسماء الفريق — الجامعة — الكلية]","[Team names — University — College]"],
   ab_src:["المصادر","Sources"],
-
   disclaimer:["تنبيه طبي: GlucoRisk Oman أداة توعية وتقدير مبدئي، ولا تغني عن التشخيص الطبي. تشخيص السكري يتم بفحص دم في مركز صحي. النموذج مدرَّب على بيانات أمريكية وقد يختلف أداؤه في عُمان. الحاسبة لا تحفظ إجاباتك ولا ترسلها لأي مكان.","Medical notice: GlucoRisk Oman is an awareness and early-estimate tool, not a medical diagnosis. Diabetes is diagnosed with a blood test at a health centre. The model was trained on US data and may perform differently in Oman. The calculator doesn't save or send your answers."]
 };
 
@@ -430,7 +498,7 @@ window.MEDS = [
 ];
 
 ##################################################################
-# FILE: js/app.js   (696 lines)
+# FILE: js/app.js   (687 lines)
 ##################################################################
 /* GlucoRisk Oman — app logic. Pure JavaScript, no server. */
 (function () {
@@ -439,8 +507,11 @@ window.MEDS = [
   try { if (localStorage.getItem("gr_lang") === "en") L = 1; } catch (e) {}
   var M = window.MODEL, $ = function (s, r) { return (r || document).querySelector(s); },
       $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  // Translate a text key into the current language (0 = Arabic, 1 = English).
   function T(k) { var v = window.STR[k]; return v ? v[L] : k; }
+  // Escape text before putting it into HTML, so user input or API text can never inject code.
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  // Format a number with thousands separators.
   function fmt(n, d) { return Number(n).toLocaleString(L ? "en-US" : "en-US", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
   var PAGES = ["home", "quiz", "labs", "labai", "sos", "measure", "strip", "meds", "log", "about"];
 
@@ -454,7 +525,9 @@ window.MEDS = [
     };
     $("#disc").innerHTML = "<div class='wrap'>" + T("disclaimer") + "</div>";
   }
+  // Switch page direction (RTL/LTR), language attribute and title.
   function applyLang() { document.documentElement.lang = L ? "en" : "ar"; document.body.dir = L ? "ltr" : "rtl"; document.title = "GlucoRisk Oman — " + T("nav_quiz"); }
+  // Show the page named in the URL hash (#quiz, #meds…) and highlight it in the menu.
   function route() {
     var h = (location.hash || "#home").slice(1); if (PAGES.indexOf(h) < 0 && h !== "result" && h !== "family") h = "home";
     if (h === "result" && !lastX) h = "quiz";
@@ -469,7 +542,9 @@ window.MEDS = [
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (es) {
     es.forEach(function (e) { if (e.isIntersecting) { fire(e.target); io.unobserve(e.target); } });
   }, { threshold: .2 }) : null;
+  // Animate cards into view when they scroll on screen.
   function observeReveal() { $$(".page.active .reveal:not(.in)").forEach(function (el) { io ? io.observe(el) : fire(el); }); }
+  // Start a card's entrance animation: counters, bars and charts.
   function fire(el) {
     el.classList.add("in");
     $$(".count", el).forEach(countUp);
@@ -477,6 +552,7 @@ window.MEDS = [
     $$(".chart", el).forEach(function (c) { setTimeout(function () { c.classList.add("go"); $$("rect.b", c).forEach(function (r) { r.setAttribute("y", r.dataset.y); r.setAttribute("height", r.dataset.h); }); }, 200); });
     $$(".people svg", el).forEach(function (s, i) { if (s.dataset.hit) setTimeout(function () { s.classList.add("hit"); }, 900); });
   }
+  // Animate a statistic counting up from 0 to its value.
   function countUp(el) {
     var to = +el.dataset.to, d = +el.dataset.d || 0, suf = el.dataset.s || "", t0 = null, dur = 1800;
     function step(t) { if (!t0) t0 = t; var p = Math.min((t - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
@@ -486,6 +562,7 @@ window.MEDS = [
 
   /* ---------------- HOME ---------------- */
   function person(hit) { return '<svg viewBox="0 0 26 40"' + (hit ? ' data-hit="1"' : "") + '><path d="M13 0a6 6 0 1 1 0 12a6 6 0 1 1 0-12zM5 15h16a4 4 0 0 1 4 4v9h-5v12h-14v-12h-5v-9a4 4 0 0 1 4-4z"/></svg>'; }
+  // SVG bar chart: diabetes prevalence, adults vs children (IDF Atlas).
   function barChart() {
     var W = 320, H = 220, base = 180, top = 30, max = 15, bars = [[T("adults"), 13.2, "#A32D2D"], [T("kids"), 0.4, "#F09595"]];
     var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + T("ch_rate") + '">';
@@ -498,6 +575,7 @@ window.MEDS = [
     });
     return s + "</svg>";
   }
+  // SVG line chart: adults with diabetes in Oman 2011 → 2024 → 2050 (IDF Atlas).
   function lineChart() {
     var W = 320, H = 220, pts = [[2011, 138.4], [2024, 412.3], [2050, 813.4]], x0 = 50, x1 = 300, base = 180, top = 25, max = 900;
     function X(yr) { return x0 + (yr - 2011) / (2050 - 2011) * (x1 - x0); } function Y(v) { return base - v / max * (base - top); }
@@ -509,19 +587,7 @@ window.MEDS = [
     pts.forEach(function (p) { s += '<circle cx="' + X(p[0]) + '" cy="' + Y(p[1]) + '" r="6" fill="#A32D2D"/><text class="val" x="' + X(p[0]) + '" y="' + (Y(p[1]) - 12) + '" text-anchor="middle" direction="ltr">' + p[1] + "</text><text x=\"" + X(p[0]) + '" y="' + (base + 22) + '" text-anchor="middle" direction="ltr">' + p[0] + "</text>"; });
     return s + "</svg>";
   }
-  function nnSVG() {
-    var layers = [14, 32, 16, 1], W = 900, H = 330, xs = [120, 360, 600, 820], s = '<svg class="nn" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="neural network 14-32-16-1">', nodes = [];
-    layers.forEach(function (n, li) { var show = Math.min(n, li === 1 ? 16 : n), gap = (H - 50) / Math.max(show, 1); nodes[li] = [];
-      for (var i = 0; i < show; i++) nodes[li].push([xs[li], 25 + gap * (i + .5)]); });
-    for (var li = 0; li < 3; li++) nodes[li].forEach(function (a, i) { nodes[li + 1].forEach(function (b, j) { if ((i + j) % (li === 0 ? 3 : 2) === 0)
-      s += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" class="nn-l" style="animation-delay:' + (((i * 7 + j * 3) % 20) / 10) + 's"/>'; }); });
-    nodes.forEach(function (L2, li) { L2.forEach(function (p, i) { s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (li === 3 ? 16 : 7) + '" class="nn-n' + (li === 3 ? " out" : "") + '" style="animation-delay:' + (li * .35 + i * .03) + 's"/>'; }); });
-    var names = ["HighBP", "HighChol", "CholCheck", "BMI", "Smoker", "Stroke", "Heart", "Activity", "Fruits", "Veggies", "GenHlth", "DiffWalk", "Sex", "Age"];
-    nodes[0].forEach(function (p, i) { s += '<text x="' + (p[0] - 14) + '" y="' + (p[1] + 4) + '" text-anchor="end" class="nn-t" direction="ltr">' + names[i] + "</text>"; });
-    s += '<text x="' + xs[3] + '" y="' + (nodes[3][0][1] + 40) + '" text-anchor="middle" class="nn-t b">' + T("ai_out") + "</text>";
-    ["14", "32", "16", "1"].forEach(function (n, li) { s += '<text x="' + xs[li] + '" y="' + (H - 4) + '" text-anchor="middle" class="nn-t b" direction="ltr">' + n + "</text>"; });
-    return s + "</svg>";
-  }
+  // Build the home page: headline, Oman statistics, charts and feature cards.
   function renderHome() {
     var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["labai", "ti-flask", "f_labai"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
     var icons = { labai: "🔬", quiz: "❤", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
@@ -539,13 +605,16 @@ window.MEDS = [
       '<section class="block alt"><div class="wrap"><h2 class="center reveal">' + T("features_title") + '</h2><div class="grid3">' +
       feats.map(function (f) { return '<a class="card hov link reveal" href="#' + f[0] + '"><div class="icon">' + icons[f[0]] + "</div><h3>" + T(f[2]) + "</h3><div class='small'>" + T(f[2] + "_t") + "</div></a>"; }).join("") +
       "</div></div></section>";
+    // One animated statistic tile.
     function stat(n, d, s, k, w) { return '<div class="stat"><span class="n"><span class="count" data-to="' + n + '" data-d="' + d + '" data-s="' + s + '">0</span></span><div class="l">' + T(k) + '</div><div class="bar"><i data-w="' + w + '"></i></div></div>'; }
   }
 
   /* ---------------- QUIZ ---------------- */
   var ans = {}, step = 1, lastX = null, lastP = 0, extra = {};
   var YN2 = ["HighBP", "HighChol", "CholCheck", "Stroke", "HeartDiseaseorAttack", "DiffWalk"], YN3 = ["PhysActivity", "Fruits", "Veggies", "Smoker"];
+  // One yes/no question of the risk quiz.
   function yn(k) { return '<div class="q"><label class="t">' + T("q_" + k) + '</label><div class="opts" data-k="' + k + '"><button data-v="1" class="' + (ans[k] === 1 ? "sel" : "") + '">' + T("yes") + '</button><button data-v="0" class="' + (ans[k] === 0 ? "sel" : "") + '">' + T("no") + "</button></div></div>"; }
+  // Build the 3-step risk quiz (body, health, lifestyle + optional lab results).
   function renderQuiz() {
     var gh = window.STR.gh[L], sym = window.STR.sym[L], h = "";
     h += '<section class="block"><div class="wrap" style="max-width:760px"><h2>' + T("quiz_title") + '</h2><p class="small">' + T("quiz_intro") + "</p>";
@@ -577,12 +646,15 @@ window.MEDS = [
     if ($("#qback")) $("#qback").onclick = function () { saveStep(); step--; renderQuiz(); };
     $("#qnext").onclick = next;
   }
+  // Show BMI live while the user types height and weight.
   function bmiLive() { var h = +$("#hgt").value, w = +$("#wgt").value; $("#bmiOut").textContent = h > 0 && w > 0 ? (w / Math.pow(h / 100, 2)).toFixed(1) : "—"; $("#qerr").textContent = ""; }
+  // Save the answers of the current quiz step.
   function saveStep() {
     if (step === 1) { ans.age = +$("#age").value; ans.h = +$("#hgt").value; ans.w = +$("#wgt").value; }
     if (step === 3) { extra = { fpg: $("#fpg").value, a1c: $("#a1c").value, rpg: $("#rpg").value, unit: $("#unit").value, open: $("details.opt").open,
       sym: $$(".sym").filter(function (c) { return c.checked; }).map(function (c) { return +c.value; }) }; }
   }
+  // Validate the current step, then go to the next one or compute the result.
   function next() {
     saveStep(); var e = $("#qerr");
     if (step === 1) {
@@ -595,18 +667,24 @@ window.MEDS = [
     if (step === 3) { if (YN3.some(function (k) { return ans[k] === undefined; })) { e.textContent = T("e_ans"); return; } computeResult(); location.hash = "result"; return; }
     step++; renderQuiz(); window.scrollTo(0, 0);
   }
+  // Convert age in years to the CDC dataset's 13 age groups.
   function ageCat(a) { return a < 25 ? 1 : Math.min(13, Math.floor((a - 25) / 5) + 2); }
+  // Turn the quiz answers into the 14 inputs the neural network was trained on.
   function vec(o) {
     var bmi = o.w / Math.pow(o.h / 100, 2);
     return { HighBP: o.HighBP, HighChol: o.HighChol, CholCheck: o.CholCheck, BMI: Math.round(bmi), Smoker: o.Smoker, Stroke: o.Stroke, HeartDiseaseorAttack: o.HeartDiseaseorAttack,
       PhysActivity: o.PhysActivity, Fruits: o.Fruits, Veggies: o.Veggies, GenHlth: o.GenHlth, DiffWalk: o.DiffWalk, Sex: o.Sex, Age: ageCat(o.age) };
   }
+  // Run the neural network and return the risk as a percentage.
   function P(x) { return M.predict(x) * 100; }
+  // Compute the risk from the answers and show the result page.
   function computeResult() { lastX = vec(ans); lastP = P(lastX); renderResult(); }
 
   /* ---------------- RESULT ---------------- */
   var HEALTHY = { HighBP: 0, HighChol: 0, Smoker: 0, Stroke: 0, HeartDiseaseorAttack: 0, PhysActivity: 1, Fruits: 1, Veggies: 1, DiffWalk: 0 };
+  // Risk level from probability: <30% low, <60% medium, else high.
   function level(p) { return p < 30 ? "low" : p < 60 ? "mid" : "high"; }
+  // Classify typed HbA1c / fasting / OGTT values with ADA 2026 thresholds.
   function labClass() {
     var k = extra.unit === "mmol" ? 18 : 1, f = parseFloat(extra.fpg) * k, a = parseFloat(extra.a1c), r = parseFloat(extra.rpg) * k, out = [];
     if (f > 0) out.push([T("fpg"), Math.round(f) + " mg/dL", f >= 126 ? 2 : f >= 100 ? 1 : 0]);
@@ -614,18 +692,21 @@ window.MEDS = [
     if (r > 0) out.push([T("rpg"), Math.round(r) + " mg/dL", r >= 200 ? 2 : r >= 140 ? 1 : 0]);
     return out;
   }
+  // SVG semicircle gauge for the risk percentage.
   function gauge(p) {
     var len = Math.PI * 90, col = p < 30 ? "#3B6D11" : p < 60 ? "#BA7517" : "#A32D2D";
     return '<svg class="gauge" viewBox="0 0 220 130"><path d="M20 115 A90 90 0 0 1 200 115" fill="none" stroke="#F1EFE8" stroke-width="18" stroke-linecap="round"/>' +
       '<path class="fg" id="gfg" d="M20 115 A90 90 0 0 1 200 115" fill="none" stroke="' + col + '" stroke-width="18" stroke-linecap="round" stroke-dasharray="' + len + '" stroke-dashoffset="' + len + '"/>' +
       '<text x="110" y="100" text-anchor="middle" font-size="40" font-weight="800" fill="#2c2c2a" id="gnum" direction="ltr">0%</text><text x="110" y="124" text-anchor="middle" font-size="13" fill="#888780">' + T("risk_idx") + "</text></svg>";
   }
+  // Animate the gauge needle and number to a new percentage.
   function setGauge(p, animateFrom) {
     var len = Math.PI * 90, g = $("#gfg"), n = $("#gnum"); if (!g) return;
     g.style.stroke = p < 30 ? "#3B6D11" : p < 60 ? "#BA7517" : "#A32D2D";
     requestAnimationFrame(function () { g.setAttribute("stroke-dashoffset", len * (1 - p / 100)); });
     var from = animateFrom || 0, t0 = null; (function st(t) { if (!t0) t0 = t; var q = Math.min((t - t0) / 1400, 1), e = 1 - Math.pow(1 - q, 3); n.textContent = Math.round(from + (p - from) * e) + "%"; if (q < 1) requestAnimationFrame(st); })(performance.now());
   }
+  // Explain the result: how much each answer raises the risk compared with its healthy value.
   function factors(x, p) {
     var list = [];
     Object.keys(HEALTHY).concat(["BMI", "GenHlth"]).forEach(function (k) {
@@ -635,9 +716,10 @@ window.MEDS = [
     });
     return list.sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
   }
+  // Build the result page: gauge, top factors, lab results, doctor advice and the What-if tool.
   function renderResult() {
     if (!lastX) return;
-    var p = lastP, lv = level(p), labs = labClass(), sym = extra.sym || [], docs = [], tips = window.STR.tips[L];
+    var p = lastP, lv = level(p), labs = labClass(), sym = extra.sym || [], docs = [];
     if (sym.length) docs.push(T("doc_sym"));
     var worst = labs.reduce(function (m, l) { return Math.max(m, l[2]); }, -1);
     if (worst === 2) docs.push(T("doc_lab"));
@@ -656,7 +738,6 @@ window.MEDS = [
       '<input type="range" id="wiR" min="' + Math.max(35, ans.w - 40) + '" max="' + (ans.w + 20) + '" step="1" value="' + ans.w + '"></div><div class="chk">' +
       ["PhysActivity", "Fruits", "Veggies"].map(function (k) { return '<label><input type="checkbox" class="wi" data-k="' + k + '"' + (lastX[k] ? " checked" : "") + ">" + T("q_" + k).replace("؟", "").replace("?", "") + "</label>"; }).join("") +
       '</div><div class="mt" style="font-size:18px">' + T("wi_now") + ': <b id="wiP" class="ltr" style="font-size:26px;color:var(--red)">' + Math.round(p) + "%</b> <span id=\"wiD\" class=\"ltr\"></span></div></div>";
-    // (Omani-touch tips section removed at the team's request)
     h += '<div class="mt noprint"><button class="btn" onclick="window.print()">' + T("print") + '</button> <a class="btn ghost" href="#quiz" id="retake">' + T("retake") + "</a></div></div></section>";
     $("#p-result").innerHTML = h;
     setTimeout(function () { setGauge(p); $$("#p-result .factor i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); }, 150);
@@ -672,65 +753,18 @@ window.MEDS = [
   }
 
 
-  /* ---------------- SMART PLATE ---------------- */
-  var FOODS = [ // carbs per typical portion (approx.)
-    { id: "Dates", e: "🌴", n: ["تمر (3 حبات)", "Dates (3)"], c: 20, gi: "h" }, { id: "Rice", e: "🍚", n: ["رز أبيض (كوب)", "White rice (1 cup)"], c: 45, gi: "h" },
-    { id: "Karak", e: "☕", n: ["كرك بسكر (كوب)", "Sweet karak (1 cup)"], c: 18, gi: "h" }, { id: "Harees", e: "🥣", n: ["هريس (كوب)", "Harees (1 cup)"], c: 30, gi: "m" },
-    { id: "Halwa", e: "🍮", n: ["حلوى عمانية (قطعة)", "Omani halwa (piece)"], c: 20, gi: "h" }, { id: "Bread", e: "🫓", n: ["خبز عربي (رغيف صغير)", "Arabic bread (small)"], c: 33, gi: "h" },
-    { id: "Luqaimat", e: "🍩", n: ["لقيمات (5 حبات)", "Luqaimat (5)"], c: 40, gi: "h" }, { id: "Salad", e: "🥗", n: ["سلطة خضار", "Vegetable salad"], c: 5, gi: "l" },
-    { id: "Soft Drink", e: "🥤", n: ["مشروب غازي (علبة)", "Soft drink (can)"], c: 35, gi: "h" }, { id: "Fish", e: "🐟", n: ["سمك مشوي", "Grilled fish"], c: 0, gi: "l" },
-    { id: "Shuwa", e: "🍖", n: ["شواء (لحم)", "Shuwa (meat)"], c: 2, gi: "l" }, { id: "Laban", e: "🥛", n: ["لبن (كوب)", "Laban (1 cup)"], c: 12, gi: "l" },
-    { id: "Mango", e: "🥭", n: ["منجا (كوب)", "Mango (1 cup)"], c: 25, gi: "m" }, { id: "Juice", e: "🧃", n: ["عصير (كوب)", "Juice (1 cup)"], c: 26, gi: "h" }];
-  var plate = {};
-  function renderPlate() {
-    $("#p-plate").innerHTML = '<section class="block"><div class="wrap" style="max-width:960px"><h2>' + T("pl_title") + "</h2><p>" + T("pl_intro") + '</p><div class="grid2"><div class="card">' +
-      '<label class="btn">📷 ' + T("pl_photo") + '<input type="file" accept="image/*" capture="environment" id="pfile" hidden></label><canvas id="pcv" style="display:none;max-width:100%;border-radius:12px;margin-top:10px"></canvas><div id="pai" class="mt"></div>' +
-      '<p class="small mt">' + T("pl_pick") + '</p><div class="chk" id="pfoods">' + FOODS.map(function (f) { return '<button type="button" class="lang" data-f="' + f.id + '" style="font-weight:500;padding:6px 12px">' + f.e + " " + f.n[L] + "</button>"; }).join("") + "</div></div>" +
-      '<div class="card"><h3>' + T("pl_plate") + '</h3><div id="plist"></div><div id="psum"></div></div></div><p class="small mt">' + T("pl_note") + "</p></div></section>";
-    $$("#pfoods button").forEach(function (b) { b.onclick = function () { addFood(b.dataset.f); }; });
-    $("#pfile").onchange = function (e) {
-      var f = e.target.files[0]; if (!f) return; var img = new Image(), cv = $("#pcv");
-      img.onload = function () {
-        var w = Math.min(520, img.width), sc = w / img.width; cv.width = w; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block";
-        $("#pai").innerHTML = '<span class="spinner"></span> ' + T("sr_ai_load");
-        tmModel("food").then(function (m) {
-          if (!m) { $("#pai").innerHTML = '<div class="alert amber">' + T("pl_nomodel") + "</div>"; return; }
-          return tmPredict(m, cv).then(function (top) {
-            var food = FOODS.filter(function (x) { return x.id === top.className; })[0], pc = Math.round(top.probability * 100);
-            if (top.className === "Other" || !food) { $("#pai").innerHTML = '<div class="alert doc"><b>⚕ ' + T("pl_other") + "</b></div>"; return; }
-            if (top.probability < .7) { $("#pai").innerHTML = '<div class="alert amber">' + T("pl_low") + ' <span class="small ltr">(' + esc(top.className) + " " + pc + "%)</span></div>"; return; }
-            $("#pai").innerHTML = '<div class="alert green">🤖 ' + T("pl_ai") + ": <b>" + food.e + " " + food.n[L] + '</b> <span class="small ltr">' + pc + "%</span></div>"; addFood(food.id);
-          });
-        });
-      };
-      img.src = URL.createObjectURL(f);
-    };
-    drawPlate();
-  }
-  function addFood(id) { plate[id] = (plate[id] || 0) + 1; drawPlate(); }
-  function drawPlate() {
-    if (!$("#plist")) return; var ids = Object.keys(plate).filter(function (k) { return plate[k] > 0; });
-    if (!ids.length) { $("#plist").innerHTML = '<p class="small">' + T("pl_empty") + "</p>"; $("#psum").innerHTML = ""; return; }
-    var total = 0, top = null;
-    $("#plist").innerHTML = ids.map(function (id) { var f = FOODS.filter(function (x) { return x.id === id; })[0], c = f.c * plate[id]; total += c; if (!top || c > top[1]) top = [id, c];
-      return '<div class="factor"><span>' + f.e + " " + f.n[L] + '</span><button class="lang" data-m="' + id + '">−</button><b class="ltr">×' + plate[id] + '</b><button class="lang" data-p="' + id + '">+</button><b style="min-width:70px;text-align:end">' + c + " " + T("pl_g") + "</b></div>"; }).join("");
-    $$("#plist [data-p]").forEach(function (b) { b.onclick = function () { addFood(b.dataset.p); }; });
-    $$("#plist [data-m]").forEach(function (b) { b.onclick = function () { plate[b.dataset.m]--; drawPlate(); }; });
-    var lv = total < 45 ? "low" : total < 75 ? "mid" : "high", col = { low: "#3B6D11", mid: "#BA7517", high: "#A32D2D" }[lv], pct = Math.min(100, total / 120 * 100), tips = [];
-    if (plate.Rice && top[0] === "Rice") tips.push(T("pl_tip_rice")); if (plate["Soft Drink"] || plate.Juice) tips.push(T("pl_tip_drink")); if (plate.Dates > 1) tips.push(T("pl_tip_dates")); if (lv !== "low") tips.push(T("pl_tip_walk"));
-    var log = []; try { log = JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) {} var last = log.length ? log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }) : null, cx = "";
-    if (last && Date.now() - last.ts < 864e5) { if (last.v < 70) cx = '<div class="alert doc mt"><b>⚕ ' + last.v + ' mg/dL</b>' + T("pl_cx_low") + "</div>"; else if (last.v > 180 && lv !== "low") cx = '<div class="alert doc mt"><b>⚕ ' + last.v + ' mg/dL</b>' + T("pl_cx_high") + "</div>"; }
-    $("#psum").innerHTML = '<div class="mt"><b>' + T("pl_total") + ': <span style="font-size:24px;color:' + col + '">' + total + " " + T("pl_g") + '</span></b><div class="bar" style="height:12px"><i style="width:' + pct + "%;background:" + col + '"></i></div><div style="color:' + col + ';font-weight:700;margin-top:6px">' + T("pl_lv_" + lv) + "</div></div>" +
-      tips.map(function (t) { return '<div class="alert amber" style="margin:8px 0">' + t + "</div>"; }).join("") + cx;
-  }
   /* ---------------- MEASURE (how sugar is measured) ---------------- */
   var REF = [ // approximate dipstick glucose pad colours (mg/dL in urine)
     { k: "Negative", lab: "neg", mg: 0, c: [70, 190, 215] }, { k: "Trace", lab: "Trace", mg: 100, c: [110, 190, 170] },
     { k: "1+", lab: "+", mg: 250, c: [120, 170, 110] }, { k: "2+", lab: "++", mg: 500, c: [125, 145, 75] },
     { k: "3+", lab: "+++", mg: 1000, c: [130, 110, 55] }, { k: "4+", lab: "++++", mg: 2000, c: [110, 75, 40] }];
+  // CSS colour from an [r,g,b] array.
   function rgb(c) { return "rgb(" + c.join(",") + ")"; }
+  // Label shown for a urine-strip reference colour.
   function refLabel(r) { return r.lab === "neg" ? T("neg") : r.lab; }
+  // Expected urine-strip level for a blood glucose value (kidney threshold ~180 mg/dL).
   function bloodToLevel(b) { return b < 180 ? 0 : b < 200 ? 1 : b < 250 ? 2 : b < 300 ? 3 : b < 350 ? 4 : 5; }
+  // Interactive lesson: how glucose is measured (enzymes, kidney threshold, strip colour).
   function renderMeasure() {
     var h = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("m_title") + "</h2>" +
       '<div class="card reveal"><h3>' + T("m_pan") + "</h3><p>" + T("m_pan_t") + "</p></div>" +
@@ -757,7 +791,9 @@ window.MEDS = [
 
   /* ---------------- Teachable Machine loader ---------------- */
   var TM = {}, tmLibs = null;
+  // Load an external script once and return a promise.
   function loadScript(src) { return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  // Load our Teachable Machine image model if its files exist (offline fallback when Gemini is unavailable).
   function tmModel(name) {
     if (TM[name] !== undefined) return Promise.resolve(TM[name]);
     var base = "models/" + name + "/";
@@ -767,6 +803,7 @@ window.MEDS = [
     }).then(function () { return window.tmImage.load(base + "model.json", base + "metadata.json"); })
       .then(function (m) { TM[name] = m; return m; }, function () { TM[name] = null; return null; });
   }
+  // Top class and probability from a Teachable Machine model.
   function tmPredict(m, el) { return m.predict(el).then(function (ps) { ps.sort(function (a, b) { return b.probability - a.probability; }); return ps[0]; }); }
 
   /* ---------------- STRIP READER ---------------- */
@@ -776,7 +813,9 @@ window.MEDS = [
     var f = function (t) { return t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; };
     return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
   }
+  // Colour difference (ΔE) between two colours, used to match the strip pad to the chart.
   function dE(a, b) { a = lab(a); b = lab(b); return Math.sqrt(Math.pow((a[0] - b[0]) * .5, 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2)); }
+  // Urine-strip reader: Gemini reads the photo; tapping the pad gives a colour-matching second opinion.
   function renderStrip() {
     $("#p-strip").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("sr_title") + "</h2><p>" + T("sr_intro") + '</p><div class="card">' +
       '<label class="btn">📷 ' + T("sr_upload") + '<input type="file" accept="image/*" capture="environment" id="sfile" hidden></label>' +
@@ -835,8 +874,10 @@ window.MEDS = [
 
   /* ---------------- MEDICINE CHECKER ---------------- */
   function norm(s) { return String(s).toLowerCase().replace(/[ً-ٟـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^a-z0-9؀-ۿ+ ]/g, " ").replace(/\s+/g, " ").trim(); }
+  // Levenshtein edit distance, so small spelling mistakes still find the medicine.
   function lev(a, b) { var m = [], i, j; for (i = 0; i <= b.length; i++) m[i] = [i]; for (j = 0; j <= a.length; j++) m[0][j] = j;
     for (i = 1; i <= b.length; i++) for (j = 1; j <= a.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (b[i - 1] === a[j - 1] ? 0 : 1)); return m[b.length][a.length]; }
+  // Find a medicine in our 31-medicine database by brand, generic or Arabic name (tolerates typos).
   function findMed(q, strict) {
     q = norm(q); if (q.length < 3) return null; var words = q.split(" "), best = null, bestScore = 99;
     window.MEDS.forEach(function (m) {
@@ -852,6 +893,7 @@ window.MEDS = [
     return best;
   }
   var EFF = { raise: ["r", "🔺"], lower: ["a", "🔻"], mask: ["a", "⚠️"], mixed: ["a", "↕"], none: ["g", "✅"], caution: ["a", "⚠️"] };
+  // Card for a medicine from our reviewed database: effect on sugar, why, sources, advice for the latest reading.
   function medCard(m, how) {
     var e = EFF[m.e];
     return '<div class="card mt"><div class="small">' + (how || "") + '</div><h3>' + esc(m.n[L ? 0 : 1]) + ' <span class="small ltr">' + esc(m.n[L ? 1 : 0]) + '</span></h3><span class="pill ' + e[0] + '">' + e[1] + " " + T("eff_" + m.e) + '</span><p class="mt"><b>' + T("md_why") + "</b> " + m.t[L] + '</p><div class="small">' + T("md_src") + ": " +
@@ -871,12 +913,14 @@ window.MEDS = [
     return '<div class="alert ' + cls + ' mt"><b>' + (cls === "doc" ? "⚕ " : "📈 ") + T("cx_title") + '</b><div class="small">' + T("cx_last") + ' <span class="ltr" style="font-weight:800">' + v + ' mg/dL</span> · <span class="ltr">' + when + "</span> " + (old ? T("cx_old") : "") +
       "</div><div style=\"margin-top:6px\">" + T(key) + '</div><div class="small" style="margin-top:6px"><b style="display:inline">⚕ ' + T("cx_doc") + "</b></div></div>";
   }
+  // Standard 'not found / ask your doctor' message.
   function notFound(title, txt, extraHtml) { return '<div class="alert doc mt"><b>⚕ ' + T(title) + "</b>" + T(txt) + (extraHtml || "") + "</div>"; }
 
   /* ---------------- openFDA live label search (250K+ official labels) ---------------- */
   var FDA_FIELDS = ["boxed_warning", "warnings_and_cautions", "warnings", "precautions", "adverse_reactions", "drug_interactions", "do_not_use", "ask_doctor", "stop_use"];
   var RX = { mask: /mask\w*[^.]{0,60}hypoglyc|hypoglyc[^.]{0,60}mask/i, hypo: /hypoglyc|low blood (sugar|glucose)|decrease\w* (in )?blood (glucose|sugar)/i,
     hyper: /hyperglyc|increase\w* (in )?blood (glucose|sugar)|elevat\w* (blood )?glucose|loss of glyc\w* control|new.onset diabetes|worsen\w* (of )?(glyc|diabet)/i };
+  // Search official FDA drug labels (openFDA) and detect sentences about raising/lowering blood sugar.
   function fdaLookup(q) {
     q = String(q).trim().replace(/["\\]/g, ""); if (!/^[a-z0-9 \-]{3,40}$/i.test(q)) return Promise.resolve(null);
     var search = 'openfda.brand_name:"' + q + '" openfda.generic_name:"' + q + '"';
@@ -892,6 +936,7 @@ window.MEDS = [
       return { brand: (o.brand_name || [q])[0], generic: (o.generic_name || [""])[0], setid: d.set_id, e: e, ex: ex };
     });
   }
+  // Card showing an FDA label result with quoted sentences and a DailyMed link.
   function fdaCard(f, how) {
     var e = f.e === "nolabel" ? ["g", "📄"] : EFF[f.e];
     return '<div class="card mt"><div class="small">' + (how || "") + " " + T("md_fda_src") + '</div><h3 class="ltr" style="text-align:start">' + esc(f.brand) + (f.generic ? ' <span class="small">(' + esc(f.generic) + ")</span>" : "") + '</h3><span class="pill ' + e[0] + '">' + e[1] + " " + T(f.e === "nolabel" ? "eff_nolabel" : "fda_" + f.e) + "</span>" +
@@ -902,6 +947,7 @@ window.MEDS = [
 
   /* ---------------- Gemini: identify any medicine (typed name in Arabic/English, or a photo of the box) ---------------- */
   function TT(a) { return a[L]; }
+  // True when Gemini is reachable (proxy configured).
   function aiOn() { return !!(window.GR_VISION && window.GR_AI_ON && window.GR_AI_ON()); }
   var MED_PROMPT = "You help a diabetes-awareness website in Oman. INPUT. Identify the medicine. " +
     "Return ONLY JSON: {\"found\":true|false,\"brand\":\"brand name as written\",\"active\":[\"active ingredient generic name in English\"],\"strength\":\"e.g. 500 mg or empty\"," +
@@ -910,6 +956,7 @@ window.MEDS = [
     "effect meaning: raise = can raise blood glucose (e.g. steroids, some decongestants, thiazides); lower = can lower blood glucose / cause hypoglycemia (diabetes medicines, some antibiotics); " +
     "mask = can hide symptoms of low sugar (beta-blockers); mixed = both; none = no known meaningful effect at normal doses; unknown = not sure. Base it on official drug labels. " +
     "Never give doses or tell anyone to start or stop a medicine. If it is not a medicine or you cannot read/identify the active ingredient, set found=false.";
+  // Card for a medicine identified by Gemini (not in our database), plus official FDA quotes when found.
   function aiMedCard(o, how) {
     var eff = EFF[o.effect] ? o.effect : null, e = eff ? EFF[eff] : ["a", "❔"];
     return '<div class="card mt"><div class="small">' + (how || "") + '</div><h3><span class="ltr">' + esc(o.brand || (o.active || []).join(", ")) + "</span>" +
@@ -937,6 +984,7 @@ window.MEDS = [
       }, function () {});
     }, function (err) { console.warn("Gemini meds:", err); onFail(); });
   }
+  // Search FDA labels for a typed English name (used when Gemini is unavailable).
   function searchFDA(q, how) {
     var arabic = /[\u0600-\u06ff]/.test(q);
     if (arabic) { $("#mres").innerHTML = notFound("md_notfound", "md_notfound_t", '<div class="small mt">' + T("md_ar_hint") + "</div>"); return; }
@@ -944,6 +992,7 @@ window.MEDS = [
     fdaLookup(q).then(function (f) { $("#mres").innerHTML = f ? fdaCard(f, how) : notFound("md_notfound", "md_notfound_t"); },
       function () { $("#mres").innerHTML = notFound("md_notfound", "md_notfound_t", '<div class="small mt">' + T("md_fda_fail") + "</div>"); });
   }
+  // Build the medicine checker: search box, photo button, active-ingredient tip and examples.
   function renderMeds() {
     var chips = ["Panadol", "BBC", "Prednisolone", "Actifed", "Amaryl", "Inderal", "Glucophage", "Ventolin", "Lipitor", "Brufen"];
     $("#p-meds").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("md_title") + "</h2><p>" + T("md_intro") + '</p><p class="small">' + T("md_count") + '</p><div class="alert amber">' + T("md_safety") + '</div><div class="card">' +
@@ -981,6 +1030,7 @@ window.MEDS = [
     };
   }
   var ocrLib = null;
+  // Offline fallback: read text from the box photo with Tesseract OCR and search for the medicine.
   function runOCR(cv) {
     $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + T("md_ocr") + "</div>";
     ocrLib = ocrLib || loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
@@ -1001,7 +1051,9 @@ window.MEDS = [
 
   /* ---------------- GLUCOSE LOG ---------------- */
   var store = { get: function () { try { return JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) { return memLog; } }, set: function (v) { memLog = v; try { localStorage.setItem("gr_log", JSON.stringify(v)); } catch (e) {} } }, memLog = [];
+  // Is a reading inside the ADA target range for its time of day?
   function inTarget(e) { return e.t <= 1 ? e.v >= 80 && e.v <= 130 : e.t === 2 ? e.v >= 70 && e.v < 180 : e.v >= 70 && e.v <= 180; }
+  // Build the glucose log: add a reading, meter photo, WhatsApp sharing.
   function renderLog() {
     var lt = window.STR.lt[L], now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     $("#p-log").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("lg_title") + "</h2><p>" + T("lg_intro") + '</p><div class="card"><div class="row" style="align-items:flex-end">' +
@@ -1030,8 +1082,11 @@ window.MEDS = [
       location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent(waText(log));
     };
   }
+  // Saved WhatsApp number (from this page or the SOS page).
   function waNum() { try { return localStorage.getItem("gr_wa_log") || localStorage.getItem("gr_family") || ""; } catch (e) { return ""; } }
+  // Clean and remember the WhatsApp number on this device.
   function saveWa(v) { var n = String(v || "").replace(/[^\d+]/g, ""); try { if (n) localStorage.setItem("gr_wa_log", n); } catch (e) {} return n; }
+  // WhatsApp message: latest reading, 7-day average, lows/highs and the last 10 readings.
   function waText(log) {
     var lt = window.STR.lt[L], last = log[log.length - 1], week = log.filter(function (e) { return e.ts > Date.now() - 7 * 864e5; }), src = week.length ? week : log;
     var avg = Math.round(src.reduce(function (a, e) { return a + e.v; }, 0) / src.length), lows = src.filter(function (e) { return e.v < 70; }).length, highs = src.filter(function (e) { return e.v > 250; }).length;
@@ -1044,6 +1099,7 @@ window.MEDS = [
     lines.push("", L ? "Sent from GlucoRisk Oman: " : "أُرسلت من GlucoRisk Oman: ", "https://sakereyad123-a11y.github.io/glucorisk-oman/");
     return lines.join("\n");
   }
+  // Draw the glucose chart, summary, alerts and table of readings.
   function drawLog(latest) {
     if (!$("#lchart")) return;
     var log = store.get(), lt = window.STR.lt[L], al = "";
@@ -1074,6 +1130,7 @@ window.MEDS = [
 
   /* ---------------- ABOUT ---------------- */
 
+  // About page card: Lab AI models, data and cross-validation vs test comparison.
   function labAICard() {
     var LM = window.LAB_MODELS; if (!LM) return "";
     var A = LM.A, B = LM.B, row = function (k, best, v) { return "<tr" + (k === best ? ' style="font-weight:700;background:#FCEBEB"' : "") + '><td class="ltr">' + k + (k === best ? " ✓" : "") + '</td><td class="ltr">' + v.cv.toFixed(3) + '</td><td class="ltr">' + v.test.toFixed(3) + "</td></tr>"; },
@@ -1089,6 +1146,7 @@ window.MEDS = [
         '<div class="small ltr">MAE ' + B.metrics.mae.toFixed(1) + " · fast-progression AUC " + B.metrics.auc_top_third.toFixed(2) + " · CV R² " + B.metrics.cv_r2.toFixed(2) + "</div></div></div>" +
       '<p class="small mt"><a href="#labai">' + (L ? "Try them →" : "جرّبهم ←") + '</a> · <span class="ltr">notebook/train_lab_models.py</span></p></div>';
   }
+  // Build the About page: data, models, results, figures, safety rules and sources.
   function renderAbout() {
     var c = M.comparison, rows = Object.keys(c).map(function (k) { var r = c[k]; return "<tr" + (k === "Neural Network" ? ' style="font-weight:700;background:#FCEBEB"' : "") + '><td class="ltr">' + k + '</td><td class="ltr">' + r.auc.toFixed(3) + '</td><td class="ltr">' + (r.recall * 100).toFixed(1) + '%</td><td class="ltr">' + (r.precision * 100).toFixed(1) + '%</td><td class="ltr">' + (r.accuracy * 100).toFixed(1) + "%</td></tr>"; }).join("");
     var li = function (k) { return "<ul>" + window.STR[k][L].map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>"; };
@@ -1121,7 +1179,8 @@ window.MEDS = [
   }
 
   /* ---------------- boot ---------------- */
-  window.GR = { T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
+  window.GR = { findMed: findMed /* used by tests/ */, T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
+  // Render every page (called at start and when the language changes).
   function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderLabAI) window.renderLabAI(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); if (window.addFamilyCard) window.addFamilyCard(); if (window.renderFamily && location.hash === "#family") window.renderFamily(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };
@@ -1130,16 +1189,18 @@ window.MEDS = [
 })();
 
 ##################################################################
-# FILE: js/extra.js   (165 lines)
+# FILE: js/extra.js   (177 lines)
 ##################################################################
 /* GlucoRisk Oman — (1) lab-report reader with Gemini vision, (2) low-sugar emergency guide. */
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  // Current language (0 Arabic, 1 English).
   function L() { return window.GR ? window.GR.L() : 0; }
+  // Pick Arabic or English from an [ar, en] pair.
   function t(a) { return a[L()]; }
+  // Escape text before putting it into HTML.
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function key() { var c = (window.GR_CONFIG || {}).GEMINI_KEY; if (c) return c; try { return localStorage.getItem("gr_gkey") || ""; } catch (e) { return ""; } }
 
   /* ================= 1. LAB REPORT READER ================= */
   var PROMPT = "You are reading a photo of a medical laboratory report for a diabetes awareness website in Oman. " +
@@ -1148,6 +1209,7 @@ window.MEDS = [
     "Do NOT guess values you cannot read. Ignore names, ID numbers and any personal data. " +
     "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null,\"chol_total\":number|null,\"ldl\":number|null,\"hdl\":number|null,\"tg\":number|null,\"lipid_unit\":\"mg/dL\"|\"mmol/L\"|null}. " +
     "Never diagnose; say results should be discussed with a doctor. If the image is not a lab report, set readable=false.";
+  // Send a prompt (and optionally a photo) to Gemini through our proxy, try several models with timeouts, and return the JSON answer.
   function gem(b64, prompt) {
     var models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"], last = "";
     if (!window.GR_AI_ON()) return Promise.reject("nokey");
@@ -1191,6 +1253,7 @@ window.MEDS = [
       img.src = URL.createObjectURL(f);
     };
   };
+  // Show the lab-report results as a table with a status for each test.
   function show(o) {
     if (!o.readable || !o.tests || !o.tests.length) {
       $("#lres").innerHTML = '<div class="alert doc"><b>⚕ ' + t(["ما قدرت أقرأ نتائج واضحة من الصورة", "I couldn't read clear results from this photo"]) + "</b>" + t(["تأكد إنها ورقة تحليل، وإن الأرقام واضحة وبدون انعكاس. وإذا ما نفع، اسأل طبيبك.", "Make sure it's a lab report with clear numbers and no glare. If it still fails, ask your doctor."]) + "</div>"; return;
@@ -1212,6 +1275,7 @@ window.MEDS = [
   var MPROMPT = "This is a photo of a blood glucose meter (glucometer) screen. Read the main glucose reading shown on the display. " +
     "Return ONLY JSON: {\"readable\":true|false,\"value\":number|null,\"unit\":\"mg/dL\"|\"mmol/L\"|null,\"note\":\"short reason if not readable\"}. " +
     "If the unit is not shown, infer it: values under 35 are mmol/L, otherwise mg/dL. If the screen shows LO or HI, set readable=false and note it. Do not guess digits you cannot see.";
+  // Resize a photo and convert it to base64 JPEG for Gemini.
   function toB64(file, cb) { var img = new Image(); img.onload = function () { var mx = 1400, sc = Math.min(1, mx / Math.max(img.width, img.height)), cv = document.createElement("canvas");
     cv.width = img.width * sc; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cb(cv.toDataURL("image/jpeg", .85)); }; img.src = URL.createObjectURL(file); }
   window.addMeterButton = function () {
@@ -1239,8 +1303,11 @@ window.MEDS = [
   };
   /* ================= 2. LOW-SUGAR EMERGENCY ================= */
   var timer = null;
+  // Read an instruction aloud on the SOS page.
   function speak(txt) { if (location.hash !== "#sos") return; try { var u = new SpeechSynthesisUtterance(txt); u.lang = L() ? "en-US" : "ar-SA"; u.rate = .95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+  // Short alarm sound.
   function beep() { try { var c = new (window.AudioContext || window.webkitAudioContext)(); [0, .3, .6].forEach(function (d) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(c.destination); o.start(c.currentTime + d); o.stop(c.currentTime + d + .2); }); } catch (e) {} }
+  // Saved family phone number for SOS.
   function fam() { try { return localStorage.getItem("gr_family") || ""; } catch (e) { return ""; } }
   window.renderSOS = function () {
     var el = $("#p-sos"); if (!el) return;
@@ -1265,7 +1332,9 @@ window.MEDS = [
     $("#sendWA").onclick = function () { var n = num().replace("+", ""); msg(function (m) { location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent(m); }); };
     $("#sendSMS").onclick = function () { var n = num(); msg(function (m) { location.href = "sms:" + n + "?&body=" + encodeURIComponent(m); }); };
   };
+  // Replace the SOS step box content.
   function box(html) { var b = $("#sosStep"); if (b) b.innerHTML = html; }
+  // SOS step 1: take 15 g of fast sugar.
   function step1(round) {
     clearInterval(timer); round = round || 1;
     var say = t(["خذ الحين 15 جرام سكر سريع: نص كوب عصير، أو ملعقة كبيرة سكر أو عسل، أو 3 إلى 4 حبات حلاوة جلوكوز.", "Take 15 grams of fast sugar now: half a cup of juice, a tablespoon of sugar or honey, or 3 to 4 glucose tablets."]);
@@ -1274,6 +1343,7 @@ window.MEDS = [
     speak(say);
     $("#took").onclick = function () { step2(round); };
   }
+  // SOS step 2: 15-minute timer, then re-check.
   function step2(round) {
     var end = Date.now() + 15 * 60000;
     box("<h3>" + t(["الخطوة 2: انتظر 15 دقيقة", "Step 2: wait 15 minutes"]) + '</h3><div id="clock" class="ltr" style="font-size:64px;font-weight:800;color:#A32D2D;text-align:center">15:00</div><p class="center">' +
@@ -1284,6 +1354,7 @@ window.MEDS = [
       c.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); if (!s) { clearInterval(timer); beep(); step3(round); } }, 500);
     $("#skipT").onclick = function () { clearInterval(timer); step3(round); };
   }
+  // SOS step 3: sugar is back up, eat a snack.
   function step3(round) {
     var say = t(["الحين قِس السكر مرة ثانية وأدخل الرقم.", "Now measure your sugar again and enter the number."]);
     box("<h3>" + t(["الخطوة 3", "Step 3"]) + "</h3><p style=\"font-size:20px;font-weight:700\">🩸 " + say + '</p><div class="row" style="align-items:flex-end"><div class="q"><input type="number" id="again" placeholder="mg/dL"></div><div class="q"><button class="btn" id="chk">' + t(["تحقق", "Check"]) + '</button></div></div><div id="res3"></div>');
@@ -1299,15 +1370,18 @@ window.MEDS = [
 })();
 
 ##################################################################
-# FILE: js/labai.js   (115 lines)
+# FILE: js/labai.js   (121 lines)
 ##################################################################
 /* GlucoRisk Oman — "Lab AI": two models we trained on real clinical datasets (notebook/train_lab_models.py)
    A) diagnosis from lab numbers (Pima, 768 people)   B) diabetes progression after one year (Efron et al. 2004, 442 patients) */
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  // Current language.
   function L() { return window.GR ? window.GR.L() : 0; }
+  // Pick Arabic or English.
   function t(a) { return a[L()]; }
+  // Escape text before putting it into HTML.
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   // forward pass of the exported model: standardise -> layers (ReLU between, sigmoid / identity at the end)
@@ -1322,10 +1396,13 @@ window.MEDS = [
   // per-feature contribution for the (linear) best models = weight x standardised value
   function contrib(net, x) { var W = net.layers[0].W; return x.map(function (v, i) { return W[i][0] * (v - net.mean[i]) / net.scale[i]; }); }
 
+  window.LAB_RUN = run; // used by tests/
   var pre = {}; // values passed from the lab-report reader
   window.GR_LABAI_FILL = function (o) { pre = o || {}; location.hash = "labai"; window.renderLabAI(); };
 
+  // Read a number field (null if empty).
   function num(id) { var v = parseFloat(($("#" + id) || {}).value); return isFinite(v) ? v : null; }
+  // HTML for one number input.
   function field(id, lab, ph, val, hint) {
     return '<div class="q"><label class="t">' + lab + '</label><input type="number" step="any" id="' + id + '" placeholder="' + ph + '" value="' + (val == null ? "" : esc(val)) + '">' + (hint ? '<div class="small">' + hint + "</div>" : "") + "</div>";
   }
@@ -1418,7 +1495,7 @@ window.MEDS = [
 })();
 
 ##################################################################
-# FILE: js/family.js   (136 lines)
+# FILE: js/family.js   (152 lines)
 ##################################################################
 /* GlucoRisk Oman — Family mode: a son or daughter follows a parent's glucose readings from their own phone
    and gets an alert when a reading is low (<70) or very high (>300).
@@ -1426,12 +1503,17 @@ window.MEDS = [
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  // Current language.
   function L() { return window.GR ? window.GR.L() : 0; }
+  // Pick Arabic or English.
   function t(a) { return a[L()]; }
+  // Escape text before putting it into HTML.
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  // localStorage get / set / remove in one helper.
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ""; } }
   var SITE = "https://sakereyad123-a11y.github.io/glucorisk-oman/";
 
+  // Call the family endpoints of our Apps Script proxy.
   function api(action, extra) {
     var C = window.GR_CONFIG || {}; if (!C.PROXY_URL) return Promise.reject("noproxy");
     return fetch(C.PROXY_URL, { method: "POST", body: JSON.stringify(Object.assign({ action: action }, extra)) })
@@ -1442,10 +1524,15 @@ window.MEDS = [
         throw "err" + o.status;
       });
   }
+  // Random 10-character family code (secure random).
   function newCode() { var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", s = "", r = new Uint32Array(10); crypto.getRandomValues(r); for (var i = 0; i < 10; i++) s += a[r[i] % a.length]; return s; }
+  // Readings saved on this device.
   function readLog() { try { return JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) { return []; } }
+  // Date and time in the user's language.
   function fmtT(ts) { var d = new Date(ts); return d.toLocaleDateString(L() ? "en-GB" : "ar-OM", { day: "numeric", month: "short" }) + " " + d.toTimeString().slice(0, 5); }
+  // '5 min ago' style time.
   function ago(ts) { var m = Math.round((Date.now() - ts) / 60000); if (m < 1) return t(["الحين", "just now"]); if (m < 60) return t(["قبل ", ""]) + m + t([" دقيقة", " min ago"]); var h = Math.round(m / 60); if (h < 48) return t(["قبل ", ""]) + h + t([" ساعة", " h ago"]); return fmtT(ts); }
+  // Friendly error message.
   function errText(e) { return e === "oldproxy" ? t(["وضع العائلة يحتاج تحديث سيرفر الموقع (Apps Script) مرة وحدة.", "Family mode needs a one-time update of the site's server (Apps Script)."]) : e === "noproxy" ? t(["وضع العائلة يحتاج اتصال بسيرفر الموقع.", "Family mode needs the site's server."]) : t(["ما قدرنا نوصل للسيرفر. تأكد من الإنترنت.", "Couldn't reach the server. Check your internet."]); }
 
   /* ================= patient side (inside the glucose log) ================= */
@@ -1474,6 +1561,7 @@ window.MEDS = [
     wrap.id = "famCard"; wrap.className = "card mt noprint"; wrap.style.cssText = "background:#EEF3FB;border-color:#B5C8E8";
     card.parentNode.insertBefore(wrap, card.nextSibling); drawCard();
   };
+  // Family-mode card on the glucose log (turn on / share link / stop).
   function drawCard() {
     var w = $("#famCard"); if (!w) return; var code = ls("gr_fam_code");
     if (!code) {
@@ -1505,8 +1593,11 @@ window.MEDS = [
 
   /* ================= family-member side: #family ================= */
   var timer = null, lastAlertTs = 0;
+  // Alarm sound for urgent readings.
   function beep() { try { var c = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(function (d) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .2; o.connect(g); g.connect(c.destination); o.start(c.currentTime + d); o.stop(c.currentTime + d + .22); }); } catch (e) {} }
+  // Browser notification for urgent readings.
   function notify(title, body) { try { if (window.Notification && Notification.permission === "granted") new Notification(title, { body: body, icon: "assets/logo.svg" }); } catch (e) {} }
+  // Small SVG chart of the last readings.
   function chart(log) {
     if (log.length < 2) return "";
     var W = 640, H = 200, x0 = 40, x1 = 625, top = 12, base = 175, mx = Math.max(300, Math.max.apply(null, log.map(function (e) { return e.v; })) + 20), mn = 40;
@@ -1517,6 +1608,7 @@ window.MEDS = [
     log.forEach(function (e, i) { s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(e.v).toFixed(1) + '" r="4.5" fill="' + (e.v < 70 ? "#E24B4A" : e.v > 250 ? "#BA7517" : "#3B6D11") + '"/>'; });
     return s + "</svg>";
   }
+  // Fetch the relative's readings and show alerts (every 30 s).
   function poll() {
     var code = ls("gr_follow"), el = $("#p-family"); if (!el || !code) return;
     api("fam_get", { code: code }).then(function (d) {
@@ -1547,6 +1639,7 @@ window.MEDS = [
       '<div class="alert amber mt small">' + t(["هذي متابعة للتوعية، مب جهاز طبي. في الطوارئ اتصل 9999.", "This is an awareness tool, not a medical device. In an emergency call 9999."]) + "</div></div></section>";
     if ($("#famNotif")) $("#famNotif").onclick = function () { Notification.requestPermission().then(function () { $("#famNotif").remove(); }); };
   };
+  // Open the family page from a #family=CODE link.
   function onHash() {
     var m = location.hash.match(/^#family=([A-Z0-9]{10})$/);
     if (m) { ls("gr_follow", m[1]); history.replaceState(null, "", "#family"); window.dispatchEvent(new HashChangeEvent("hashchange")); return; }
@@ -1558,7 +1651,7 @@ window.MEDS = [
 })();
 
 ##################################################################
-# FILE: js/chat.js   (352 lines)
+# FILE: js/chat.js   (383 lines)
 ##################################################################
 /* GlucoRisk Oman — "Abdulmalik" (عبدالملك), the pixel-art nurse: guided tour + chatbot.
    The chatbot runs a text-classification model we trained (notebook/train_chatbot.py):
@@ -1566,8 +1659,11 @@ window.MEDS = [
 (function () {
   "use strict";
   var CM = window.CHAT_MODEL, $ = function (s, r) { return (r || document).querySelector(s); };
+  // Current language from the page direction.
   function L() { return document.body.dir === "ltr" ? 1 : 0; }
+  // Pick Arabic or English from an [ar, en] pair.
   function tr(a) { return a[L()]; }
+  // Escape text before putting it into HTML.
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   /* ---------- pixel art (16 x 20) ---------- */
@@ -1584,7 +1680,9 @@ window.MEDS = [
     run2: ["....OPPPPPPO....", ".....OPPPPO.....", ".....OKKOKKO...."] };
   var ARM_DOWN = [[13, 14, "S"], [13, 15, "S"], [14, 14, "O"], [14, 15, "O"], [14, 16, "O"], [13, 16, "O"]];
   var ARM_UP = [[13, 13, "S"], [13, 12, "O"], [14, 12, "S"], [14, 11, "S"], [15, 11, "O"], [14, 10, "S"], [15, 10, "S"], [15, 9, "S"], [14, 9, "O"], [13, 11, "O"]];
+  // One pixel of the pixel-art sprite.
   function px(x, y, c, cls) { return '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + PAL[c] + '"' + (cls ? ' class="' + cls + '"' : "") + "/>"; }
+  // Draw Abdulmalik as pixel-art SVG.
   function sprite() {
     var s = '<svg class="salem-svg" viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true"><g class="body">';
     ART.slice(0, 17).forEach(function (row, y) {
@@ -1602,7 +1700,9 @@ window.MEDS = [
   /* ---------- retro sound effects (generated, no audio files) ---------- */
   var SND = { on: true, ctx: null };
   try { SND.on = localStorage.getItem("gr_sound") !== "0"; } catch (e) {}
+  // Create the Web Audio context once.
   function actx() { if (!SND.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; SND.ctx = new C(); } if (SND.ctx.state === "suspended") SND.ctx.resume(); return SND.ctx; }
+  // Play one retro sound-effect note.
   function tone(freq, dur, type, vol, delay, slideTo) {
     if (!SND.on) return; var c = actx(); if (!c) return; var t = c.currentTime + (delay || 0);
     var o = c.createOscillator(), g = c.createGain(); o.type = type || "square"; o.frequency.setValueAtTime(freq, t);
@@ -1652,6 +1752,7 @@ window.MEDS = [
     doctor: [["راجع الطبيب إذا: نتيجتك متوسطة أو مرتفعة، عندك أعراض، تحليلك في نطاق السكري، أو قراءاتك تتكرر فوق 250 أو تحت 70. الفحص بسيط في أي مركز صحي ⚕️", "See a doctor if: your result is moderate or high, you have symptoms, a lab result is in the diabetes range, or readings keep going over 250 or under 70. The test is simple at any health centre ⚕️"]],
     team: [["الموقع سواه فريق من الطلاب لمسابقة العناية الصحية، وتلقاهم في صفحة «عن النموذج» 🎓", "The site was built by a student team for a healthcare competition — see the About page 🎓"], GO("about")]
   };
+  // Answer built from the user's own risk result.
   function dynResult() {
     var s = window.GR_STATE;
     if (!s) return [["ما سويت الاختبار لين الحين. تبغى نبدأ؟ 14 سؤال بس.", "You haven't taken the test yet. Shall we? Only 14 questions."], GO("quiz")];
@@ -1659,12 +1760,14 @@ window.MEDS = [
     var f = s.factors.length ? s.factors.join(tr(["، ", ", "])) : tr(["ما فيه عامل واضح", "no clear factor"]);
     return [["مؤشرك " + Math.round(s.p) + "% — خطر " + lv + ". أكثر شي رفعه: " + f + ". جرّب «ماذا لو؟» وشوف كيف ينزل. وتذكّر: المؤشر تقدير، والقرار لفحص الدم ⚕️", "Your index is " + Math.round(s.p) + "% — " + lv + " risk. What raised it most: " + f + ". Try \"What if?\" to see it drop. Remember: it's an estimate; a blood test decides ⚕️"]];
   }
+  // Answer built from the user's latest glucose reading.
   function dynReading() {
     var log = []; try { log = JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) {}
     if (!log.length) return [["ما سجلت أي قراءة لين الحين. سجّل قراءة جهازك وأعلق لك عليها.", "No readings yet. Log one and I'll comment on it."], GO("log")];
     var v = log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }).v;
     return v < 70 ? numAnswer(v) : v > 180 ? numAnswer(v) : [["آخر قراءة " + v + " mg/dL — في النطاق 👍 كمل على كذا.", "Your last reading is " + v + " mg/dL — in range 👍 keep it up."]];
   }
+  // Answer for a glucose number typed in the chat.
   function numAnswer(v) {
     if (v < 54) return [["🚨 " + v + " هبوط شديد! خذ 15 جرام سكر سريع الحين، وإذا في تشوش أو إغماء اتصل 9999.", "🚨 " + v + " is a severe low! Take 15 g of fast sugar now; if confused or fainting, call 9999."]];
     if (v < 70) return [[v + " يعتبر هبوط. " + A.hypo[0][0], v + " is low. " + A.hypo[0][1]]];
@@ -1675,8 +1778,10 @@ window.MEDS = [
 
   /* ---------- the trained model (must match sklearn char_wb 2–5, sublinear tf, l2) ---------- */
   function norm(s) { return String(s).toLowerCase().replace(/[ً-ٟـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^a-z0-9؀-ۿ ]/g, " ").replace(/\s+/g, " ").trim(); }
+  // Character n-grams (2–5) of each word — the same features scikit-learn used in training.
   function grams(t) { var out = []; t.split(" ").forEach(function (w) { if (!w) return; w = " " + w + " ";
     for (var n = 2; n <= 5; n++) { var off = 0; out.push(w.slice(off, off + n)); while (off + n < w.length) { off++; out.push(w.slice(off, off + n)); } } }); return out; }
+  // Our trained chatbot: TF-IDF + logistic regression in the browser, returns intent and confidence.
   function classify(q) {
     var cnt = {}, z = CM.b.slice(), nrm = 0, vals = {};
     grams(norm(q)).forEach(function (g) { if (CM.w[g] !== undefined) cnt[g] = (cnt[g] || 0) + 1; });
@@ -1687,6 +1792,7 @@ window.MEDS = [
     return { intent: CM.classes[i], p: ex[i] / s, known: Object.keys(cnt).length };
   }
   var EMERG = /اغماء|إغماء|غيبوب|فاقد الوعي|ما يرد|الم (في )?الصدر|ألم (في )?الصدر|ضيق (في )?التنفس|ما يتنفس|تشنج|اسعاف|إسعاف|chest pain|faint|unconscious|not breathing|can'?t breathe|seizure|ambulance|emergency/i;
+  // Pick the answer: safety rule first, then number rule, then the trained model; unsure → Gemini.
   function reply(q) {
     if (EMERG.test(q)) return { a: A.emergency, why: "safety rule" };
     var num = q.match(/(\d{2,3})/), sugarWord = /سكر|قراء|reading|sugar|glucose|mg/i.test(q);
@@ -1698,8 +1804,11 @@ window.MEDS = [
   }
 
 
+  window.GR_CHAT = { classify: classify, reply: reply }; // used by tests/
+
   /* ---------- Gemini fallback: our trained model answers what it knows; Gemini answers the rest ---------- */
   var HIST = [];
+  // Short context for Gemini: site features and the user's result/reading.
   function geminiContext() {
     var c = []; if (window.GR_STATE) c.push("User's diabetes risk index from our model: " + Math.round(window.GR_STATE.p) + "% (" + window.GR_STATE.lv + "), top factors: " + window.GR_STATE.factors.join(", "));
     try { var log = JSON.parse(localStorage.getItem("gr_log") || "[]"); if (log.length) { var l = log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }); c.push("Latest glucose-meter reading: " + l.v + " mg/dL"); } } catch (e) {}
@@ -1713,7 +1822,7 @@ window.MEDS = [
     "If the question is unrelated to health or diabetes, politely say you only help with diabetes topics.";
   // key from config, or saved on this device via  #gkey=KEY  (never sent to a server, never in the repo)
   (function () { var m = location.hash.match(/gkey=([^&]+)/); if (m) { try { localStorage.setItem("gr_gkey", decodeURIComponent(m[1])); } catch (e) {} history.replaceState(null, "", location.pathname + location.search + "#home"); } })();
-  function gkey() { var c = (window.GR_CONFIG || {}).GEMINI_KEY; if (c) return c; try { return localStorage.getItem("gr_gkey") || ""; } catch (e) { return ""; } }
+  // Ask Gemini through the proxy, trying several models with timeouts.
   function askGemini(q) {
     var cfg = window.GR_CONFIG || {}; if (!window.GR_AI_ON()) return Promise.reject("nokey");
     var ctx = geminiContext(), contents = HIST.slice(-6).concat([{ role: "user", parts: [{ text: (ctx ? "[Context: " + ctx + "]\n" : "") + q }] }]);
@@ -1729,6 +1838,7 @@ window.MEDS = [
   }
   /* ---------- UI ---------- */
   var CHIPS = [["احسب خطري", "Check my risk"], ["وش أعراض السكري؟", "Symptoms?"], ["السكر نازل وش أسوي؟", "My sugar is low"], ["اشرح نتيجتي", "Explain my result"], ["جولة في الموقع", "Tour"]];
+  // Create the chat button, panel and pipe in the page.
   function build() {
     var el = document.createElement("div"); el.id = "salem";
     el.innerHTML = '<div class="salem-bubble" id="sBubble" hidden></div><button class="salem-btn" id="sBtn" aria-label="Abdulmalik">' + sprite() + '</button>' +
@@ -1743,8 +1853,11 @@ window.MEDS = [
     Array.prototype.forEach.call($("#sChips").children, function (b) { b.onclick = function () { ask(b.textContent); }; });
     $("#sForm").onsubmit = function (e) { e.preventDefault(); var v = $("#sIn").value.trim(); if (v) { ask(v); $("#sIn").value = ""; } };
   }
+  // Mouth animation while answering.
   function talk(ms) { var s = $("#salem"); s.classList.add("talking"); clearTimeout(talk.t); talk.t = setTimeout(function () { s.classList.remove("talking"); }, ms || 1600); }
+  // Add a message bubble to the chat.
   function add(html, who) { var m = document.createElement("div"); m.className = "salem-m " + who; m.innerHTML = html; $("#sMsgs").appendChild(m); $("#sMsgs").scrollTop = 1e6; }
+  // Show an answer with its source label.
   function say(pair, meta) {
     var txt = tr(pair), m = document.createElement("div"), i = 0; m.className = "salem-m bot"; $("#sMsgs").appendChild(m);
     if (/🚨/.test(txt)) { SFX.alert(); act("shake"); }
@@ -1754,6 +1867,7 @@ window.MEDS = [
       if (i < txt.length) setTimeout(type, 18); else if (meta) m.innerHTML = esc(txt) + '<div class="salem-meta">' + meta + "</div>";
     })();
   }
+  // Handle a user question end to end.
   function ask(q) {
     add(esc(q), "me"); var r = reply(q);
     setTimeout(function () {
@@ -1768,25 +1882,30 @@ window.MEDS = [
       if (r.a[1]) setTimeout(r.a[1], 900);
     }, 350);
   }
+  // Speech bubble next to Abdulmalik.
   function bubble(html, buttons) {
     var b = $("#sBubble"); b.hidden = false; b.innerHTML = html + (buttons ? '<div class="salem-bb">' + buttons + "</div>" : ""); talk(2500); placeUI();
     var n = 0; (function bl() { SFX.blip(); if (++n < 8) setTimeout(bl, 70); })(); return b;
   }
+  // Hide the speech bubble.
   function hideBubble() { $("#sBubble").hidden = true; document.querySelectorAll(".tour-hl").forEach(function (e) { e.classList.remove("tour-hl"); }); }
 
 
   /* ---------- motion: runs along the bottom to stay under the mouse, jumps and waves ---------- */
   var MV = { x: 16, target: null, dir: 1, frame: 0, last: 0, running: false, busy: false };
+  // Play an animation (jump, wave…).
   function act(kind) {
     var el = $("#salem"); if (!el) return; el.classList.remove(kind); void el.offsetWidth; el.classList.add(kind);
     if (kind === "jump") SFX.jump(); if (kind === "wave") { el.classList.add("waving"); setTimeout(function () { el.classList.remove("waving"); }, 1600); }
     setTimeout(function () { el.classList.remove(kind); }, 900);
   }
+  // Position the chat panel next to Abdulmalik.
   function placeUI() {
     var vw = window.innerWidth, b = $("#sBubble"), p = $("#sPanel");
     if (b) b.style.left = Math.max(8, Math.min(vw - (b.offsetWidth || 300) - 8, MV.x - 20)) + "px";
     if (p) p.style.left = Math.max(8, Math.min(vw - (p.offsetWidth || 360) - 8, MV.x - 20)) + "px";
   }
+  // Start Abdulmalik walking around and running from the mouse.
   function initMotion() {
     var el = $("#salem"); el.style.left = MV.x + "px"; el.style.insetInlineStart = "auto";
     var fine = window.matchMedia && window.matchMedia("(pointer:fine)").matches;
@@ -1819,9 +1938,13 @@ window.MEDS = [
     return s + "</svg>";
   }
   var warping = false, WS = "idle", wTimers = [], leaveT = null;
+  // setTimeout that can be cancelled with wclear().
   function wt(fn, ms) { wTimers.push(setTimeout(fn, ms)); }
+  // Cancel pending warp-pipe timers.
   function wclear() { wTimers.forEach(clearTimeout); wTimers = []; }
+  // Create the warp pipe element once.
   function ensurePipe(el) { var pipe = $("#sPipe"); if (!pipe) { pipe = document.createElement("div"); pipe.id = "sPipe"; pipe.innerHTML = pipeSVG(); el.appendChild(pipe); } }
+  // Can Abdulmalik do the pipe animation now?
   function canWarp() { return $("#salem") && $("#sPanel").hidden && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
   function diveIn() {                       // pipe rises, he hops and slides in, then waits inside
     var el = $("#salem"); if (!canWarp() || WS === "diving" || WS === "in") return;
@@ -1886,6 +2009,7 @@ window.MEDS = [
     ["log", ["سجّل قراءات جهاز السكر وشوفها في رسم بياني.", "Log your glucose-meter readings and see them on a chart."]],
     ["about", ["وهنا كيف دربنا النموذج ودقته ومصادرنا.", "And here's how we trained the model, its accuracy, and our sources."]],
     [null, ["وإذا احتجتني، اضغط عليّ واسألني أي سؤال 💬 نبدأ بالاختبار؟", "If you need me, tap me and ask anything 💬 Shall we start the test?"]]];
+  // Guided tour of the site, page by page.
   function startTour(i) {
     i = i || 0; hideBubble(); $("#sPanel").hidden = true; if (location.hash !== "#home" && location.hash) location.hash = "home";
     var st = STEPS[i], last = i === STEPS.length - 1;
@@ -1914,7 +2038,7 @@ window.MEDS = [
 })();
 
 ##################################################################
-# FILE: css/style.css   (252 lines)
+# FILE: css/style.css   (242 lines)
 ##################################################################
 @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap');
 
@@ -2142,16 +2266,6 @@ nav a.tour-hl{background:var(--red-50);color:var(--red);box-shadow:0 0 0 3px var
 #salem.warp-out .salem-btn{animation:popout .6s cubic-bezier(.2,1.5,.4,1)}
 @keyframes popout{0%{transform:translateY(110px)}60%{transform:translateY(-26px)}100%{transform:translateY(0)}}
 
-/* neural network animation */
-.nn{width:100%;height:auto}
-.nn-l{stroke:#F7C1C1;stroke-width:1;animation:sig 2.2s ease-in-out infinite}
-@keyframes sig{0%,100%{stroke:#F7C1C1;stroke-width:1}50%{stroke:#A32D2D;stroke-width:1.8}}
-.nn-n{fill:#fff;stroke:#A32D2D;stroke-width:2;animation:fire 2.2s ease-in-out infinite}
-.nn-n.out{fill:#A32D2D}
-@keyframes fire{0%,100%{fill:#fff}50%{fill:#F09595}}
-.nn-n.out{animation:none}
-.nn-t{font-size:12px;fill:#5f5e5a;font-family:inherit}.nn-t.b{font-weight:700;fill:#501313;font-size:14px}
-
 /* entrance dance */
 #sIntro{position:fixed;inset:0;z-index:100;background:rgba(252,235,235,.96);display:flex;align-items:center;justify-content:center;transition:opacity .7s;cursor:pointer}
 #sIntro.fade{opacity:0;background:transparent}
@@ -2170,7 +2284,7 @@ nav a.tour-hl{background:var(--red-50);color:var(--red);box-shadow:0 0 0 3px var
 nav a[data-p=sos]{color:#A32D2D;font-weight:800;border:1.5px solid #F09595}
 
 ##################################################################
-# FILE: notebook/train_chatbot.py   (126 lines)
+# FILE: notebook/train_chatbot.py   (133 lines)
 ##################################################################
 # GlucoRisk Oman — "Noura" chatbot intent model
 # Trains a text classifier (character n-gram TF-IDF + multinomial logistic regression)
@@ -2299,8 +2413,15 @@ with open("../js/chat_model.js", "w", encoding="utf-8") as f:
 for q in ["السكر عندي نازل وش اسوي", "is karak bad", "ابي اعرف خطري", "كم الطبيعي", "حس بالم صدر"]:
     p = clf.predict_proba(vec.transform([norm(q)]))[0]; i = p.argmax(); print(q, "->", clf.classes_[i], round(p[i], 2))
 
+# ---- test fixtures: what scikit-learn predicts, so tests/ can check the browser version gives the same answers
+import random
+random.seed(1)
+qs = random.sample([s for v in DATA.values() for s in v], 120) + ["السكر عندي نازل وش اسوي", "is karak bad", "ابي اعرف خطري", "كم الطبيعي", "وش اعراض السكري", "هل اقدر اصوم رمضان", "what is insulin", "مين سواكم"]
+fx = [{"q": q, "intent": str(clf.classes_[clf.predict_proba(vec.transform([norm(q)]))[0].argmax()])} for q in qs]
+with open("../tests/fixtures_chat.json", "w", encoding="utf-8") as f: json.dump(fx, f, ensure_ascii=False)
+
 ##################################################################
-# FILE: notebook/train_lab_models.py   (112 lines)
+# FILE: notebook/train_lab_models.py   (117 lines)
 ##################################################################
 """
 GlucoRisk Oman — two extra models trained on real clinical datasets.
@@ -2402,7 +2523,12 @@ out["B"]["net"] = export(mB, "reg")
 print("[B] best:", bestB, out["B"]["metrics"], "cuts", q1, q2)
 
 open("js/lab_models.js", "w").write("// Generated by notebook/train_lab_models.py — trained weights, do not edit by hand.\nwindow.LAB_MODELS = " + json.dumps(out, ensure_ascii=False) + ";\n")
-open("/tmp/lab_check.json", "w").write(json.dumps(dict(A=[mA.predict_proba(np.array([[2, 150, 80, 32, 0.4, 45]]))[0, 1]], B=[float(mB.predict(np.array([[50, 1, 30, 95, 200, 120, 40, 5, 5.0, 100]]))[0])])))
+# test fixtures: scikit-learn outputs on the held-out test rows, so tests/ can check the browser maths matches exactly
+XteA = train_test_split(p[FA].fillna(med).values, p["Outcome"].values, test_size=0.2, stratify=p["Outcome"].values, random_state=SEED)[1][:25]
+XteB = Xte[:25]
+open("tests/fixtures_lab.json", "w").write(json.dumps(dict(
+    A=[dict(x=r.tolist(), p=float(v)) for r, v in zip(XteA, mA.predict_proba(XteA)[:, 1])],
+    B=[dict(x=r.tolist(), y=float(v)) for r, v in zip(XteB, mB.predict(XteB))])))
 
 # ------------------------------------------------------------------ figures
 fig, ax = plt.subplots(1, 2, figsize=(11, 4.2))
@@ -2414,6 +2540,165 @@ ax[1].scatter(yte, prB, color=RED, alpha=.6, s=18); ax[1].plot([25, 346], [25, 3
 ax[1].set_title(f"Model B — 1-year progression (n=442), R² {out['B']['metrics']['r2']:.2f}"); ax[1].set_xlabel("Real progression score"); ax[1].set_ylabel("Predicted")
 plt.tight_layout(); plt.savefig("assets/figures/07_lab_models.png", dpi=130)
 print("saved figure + js/lab_models.js")
+
+##################################################################
+# FILE: tests/index.html   (110 lines)
+##################################################################
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlucoRisk Oman — automated tests</title>
+<style>
+  body { font-family: system-ui, Arial, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; color: #2c2c2a; }
+  h1 { color: #A32D2D; margin-bottom: 4px; }
+  .sum { font-size: 22px; font-weight: 800; margin: 14px 0; }
+  .ok { color: #3B6D11; } .bad { color: #A32D2D; }
+  h2 { font-size: 16px; margin: 22px 0 6px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+  li { margin: 3px 0; font-size: 14px; } li small { color: #888780; }
+  iframe { width: 1px; height: 1px; border: 0; position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<h1>🧪 GlucoRisk Oman — automated tests</h1>
+<p>This page loads the real website in a hidden frame and checks it automatically: the trained models give the same answers as the Python training code, the medicine database is consistent, every text exists in Arabic and English, and no secret key is in the code.</p>
+<div class="sum" id="sum">Running…</div>
+<div id="out"></div>
+<iframe id="site" src="../index.html#home"></iframe>
+<script>
+/* A tiny test runner: test(group, name, fn) — fn returns true/false, or a string explaining what went wrong. */
+var groups = {}, order = [];
+function test(group, name, fn) { if (!groups[group]) { groups[group] = []; order.push(group); } groups[group].push({ name: name, fn: fn }); }
+function eq(a, b, tol) { return Math.abs(a - b) <= (tol || 1e-9); }
+
+document.getElementById("site").onload = function () {
+  var W = document.getElementById("site").contentWindow;
+  // give the site a moment to finish its first render
+  setTimeout(function () {
+    Promise.all([fetch("fixtures_lab.json").then(function (r) { return r.json(); }), fetch("fixtures_chat.json").then(function (r) { return r.json(); })])
+      .then(function (fx) { define(W, fx[0], fx[1]); run(); }, function (e) { document.getElementById("sum").textContent = "Could not load test data: " + e; });
+  }, 800);
+};
+
+function define(W, FL, FC) {
+  var M = W.MODEL, LM = W.LAB_MODELS;
+  var base = { HighBP: 0, HighChol: 0, CholCheck: 1, BMI: 23, Smoker: 0, Stroke: 0, HeartDiseaseorAttack: 0, PhysActivity: 1, Fruits: 1, Veggies: 1, GenHlth: 2, DiffWalk: 0, Sex: 0, Age: 4 };
+  function withX(o) { var x = Object.assign({}, base); Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; }
+
+  // ---- 1. risk neural network (Keras, CDC data)
+  test("1. Risk neural network (Keras)", "Network has 14 inputs and 3 layers (14→32→16→1)", function () { return M.features.length === 14 && M.layers.length === 3 && M.layers[0].b.length === 32 && M.layers[1].b.length === 16 && M.layers[2].b.length === 1; });
+  test("1. Risk neural network (Keras)", "Output is always a probability between 0 and 1", function () {
+    for (var i = 0; i < 200; i++) { var x = {}; M.features.forEach(function (f) { x[f] = f === "BMI" ? 15 + Math.random() * 35 : f === "Age" ? 1 + Math.floor(Math.random() * 13) : f === "GenHlth" ? 1 + Math.floor(Math.random() * 5) : Math.round(Math.random()); });
+      var p = M.predict(x); if (!(p >= 0 && p <= 1)) return "got " + p; } return true; });
+  test("1. Risk neural network (Keras)", "A high-risk profile scores higher than a healthy one", function () {
+    var lo = M.predict(base), hi = M.predict(withX({ HighBP: 1, HighChol: 1, BMI: 38, GenHlth: 4, Age: 11, PhysActivity: 0, DiffWalk: 1 })); return hi > lo + 0.3 || ("low " + lo.toFixed(2) + " high " + hi.toFixed(2)); });
+  test("1. Risk neural network (Keras)", "Risk rises with age (18 → 80)", function () { var a = M.predict(withX({ Age: 1 })), b = M.predict(withX({ Age: 13 })); return b > a || (a + " vs " + b); });
+  test("1. Risk neural network (Keras)", "Risk rises with BMI (22 → 40)", function () { var a = M.predict(withX({ BMI: 22 })), b = M.predict(withX({ BMI: 40 })); return b > a || (a + " vs " + b); });
+  test("1. Risk neural network (Keras)", "Browser weights match Keras (export check ≤ 0.00001)", function () { return M.export_check_max_diff <= 1e-5 || ("diff " + M.export_check_max_diff); });
+  test("1. Risk neural network (Keras)", "Reported test AUC is above 0.80 and recall above 75%", function () { return M.metrics.auc > 0.8 && M.metrics.recall > 0.75 || JSON.stringify(M.metrics); });
+
+  // ---- 2. Lab AI models vs scikit-learn
+  test("2. Lab AI models (scikit-learn)", "Diagnosis model: browser = scikit-learn on " + FL.A.length + " test patients", function () {
+    var worst = 0; FL.A.forEach(function (r) { worst = Math.max(worst, Math.abs(W.LAB_RUN(LM.A.net, r.x) - r.p)); }); return worst < 1e-4 || ("max diff " + worst); });
+  test("2. Lab AI models (scikit-learn)", "Progression model: browser = scikit-learn on " + FL.B.length + " test patients", function () {
+    var worst = 0; FL.B.forEach(function (r) { worst = Math.max(worst, Math.abs(W.LAB_RUN(LM.B.net, r.x) - r.y)); }); return worst < 0.01 || ("max diff " + worst); });
+  test("2. Lab AI models (scikit-learn)", "Screening threshold keeps recall ≥ 75%", function () { return LM.A.metrics.recall >= 0.75 || LM.A.metrics.recall; });
+  test("2. Lab AI models (scikit-learn)", "Chosen models are the ones with the best cross-validation score", function () {
+    var bestA = Object.keys(LM.A.comparison).sort(function (a, b) { return LM.A.comparison[b].cv - LM.A.comparison[a].cv; })[0];
+    var bestB = Object.keys(LM.B.comparison).sort(function (a, b) { return LM.B.comparison[b].cv - LM.B.comparison[a].cv; })[0];
+    return (bestA === LM.A.model && bestB === LM.B.model) || (bestA + " / " + bestB); });
+
+  // ---- 3. Abdulmalik chatbot
+  test("3. Abdulmalik chatbot", "Browser chatbot agrees with scikit-learn on ≥ 95% of " + FC.length + " questions", function () {
+    var ok = FC.filter(function (r) { return W.GR_CHAT.classify(r.q).intent === r.intent; }).length; return ok / FC.length >= 0.95 || (ok + "/" + FC.length); });
+  [["السكر عندي نازل وش اسوي", "hypo"], ["وش اعراض السكري", "symptoms"], ["ابي اعرف خطري", "calc"], ["is karak bad", "food"]].forEach(function (c) {
+    test("3. Abdulmalik chatbot", "“" + c[0] + "” → " + c[1], function () { var r = W.GR_CHAT.classify(c[0]); return r.intent === c[1] || ("got " + r.intent); }); });
+  test("3. Abdulmalik chatbot", "Emergency words always trigger the safety rule (not the model)", function () { return ["ابوي فيه اغماء", "الم في الصدر", "ما يتنفس"].every(function (q) { return W.GR_CHAT.reply(q).why === "safety rule"; }); });
+  test("3. Abdulmalik chatbot", "A glucose number gets the number rule (e.g. “سكري 55”)", function () { return W.GR_CHAT.reply("سكري 55").why === "number rule"; });
+
+  // ---- 4. medicine database
+  test("4. Medicine database", "31 medicines, each with a valid effect, Arabic + English text and real sources", function () {
+    var effs = ["raise", "lower", "mask", "mixed", "none", "caution"], bad = W.MEDS.filter(function (m) { return effs.indexOf(m.e) < 0 || !m.t[0] || !m.t[1] || !m.src.every(function (s) { return W.MED_SRC[s]; }); });
+    return (W.MEDS.length === 31 && !bad.length) || ("count " + W.MEDS.length + ", bad: " + bad.map(function (m) { return m.id; }).join(",")); });
+  [["بنادول", "paracetamol"], ["Panadol", "paracetamol"], ["panadool", "paracetamol"], ["Glucophage", null], ["xyzabc", "∅"]].forEach(function (c) {
+    test("4. Medicine database", "Search “" + c[0] + "”" + (c[1] === "∅" ? " finds nothing" : c[1] ? " → " + c[1] : " is found"), function () {
+      var m = W.GR.findMed(c[0]); if (c[1] === "∅") return !m || ("found " + m.id); if (c[1] === null) return !!m || "not found"; return (m && m.id === c[1]) || ("got " + (m && m.id)); }); });
+
+  // ---- 5. texts & security
+  test("5. Texts & security", "Every text exists in both Arabic and English", function () {
+    var bad = Object.keys(W.STR).filter(function (k) { var v = W.STR[k]; return !Array.isArray(v) || v.length !== 2 || !String(v[0]).length || !String(v[1]).length; }); return !bad.length || bad.join(", "); });
+  test("5. Texts & security", "No Gemini API key is stored in the website code", function () { return W.GR_CONFIG.GEMINI_KEY === "" && !/AIza[0-9A-Za-z_-]{20}/.test(JSON.stringify(W.GR_CONFIG)); });
+  test("5. Texts & security", "AI goes through our secret proxy (Apps Script)", function () { return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(W.GR_CONFIG.PROXY_URL); });
+  test("5. Texts & security", "Every page in the menu renders without errors", function () {
+    var pages = Array.prototype.map.call(W.document.querySelectorAll("#nav a[data-p]"), function (a) { return a.dataset.p; });
+    var empty = pages.filter(function (p) { var el = W.document.getElementById("p-" + p); return !el || el.innerHTML.length < 50; }); return (pages.length >= 9 && !empty.length) || ("empty: " + empty.join(",")); });
+}
+
+function run() {
+  var pass = 0, fail = 0, html = "";
+  order.forEach(function (g) {
+    html += "<h2>" + g + "</h2><ul>";
+    groups[g].forEach(function (t) {
+      var r; try { r = t.fn(); } catch (e) { r = "error: " + e.message; }
+      var ok = r === true; ok ? pass++ : fail++;
+      html += '<li class="' + (ok ? "ok" : "bad") + '">' + (ok ? "✅ " : "❌ ") + t.name.replace(/</g, "&lt;") + (ok ? "" : " <small>(" + String(r).replace(/</g, "&lt;") + ")</small>") + "</li>";
+    });
+    html += "</ul>";
+  });
+  document.getElementById("out").innerHTML = html;
+  var s = document.getElementById("sum"); s.className = "sum " + (fail ? "bad" : "ok");
+  s.textContent = (fail ? "❌ " : "✅ ") + pass + " passed, " + fail + " failed";
+  window.TEST_RESULT = { pass: pass, fail: fail };
+}
+</script>
+</body>
+</html>
+
+##################################################################
+# FILE: tests/run_tests.py   (41 lines)
+##################################################################
+"""Run the GlucoRisk Oman test page headless and print the results.
+
+Usage (from the repo root):
+    pip install playwright && playwright install chromium
+    python tests/run_tests.py            # serves the repo on localhost:8765 and runs tests/index.html
+Or simply open tests/index.html on the live site in any browser:
+    https://sakereyad123-a11y.github.io/glucorisk-oman/tests/
+"""
+import asyncio, functools, http.server, os, sys, threading
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def serve(port=8765):
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    handler = functools.partial(Quiet, directory=ROOT)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+async def main():
+    from playwright.async_api import async_playwright
+    srv = serve()
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        page = await b.new_page()
+        await page.goto("http://127.0.0.1:8765/tests/index.html")
+        await page.wait_for_function("window.TEST_RESULT", timeout=30000)
+        print(await page.inner_text("#out"))
+        r = await page.evaluate("window.TEST_RESULT")
+        print(f"\n{r['pass']} passed, {r['fail']} failed")
+        await b.close()
+    srv.shutdown()
+    sys.exit(1 if r["fail"] else 0)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 
 ##################################################################
 # FILE: server/gemini_proxy.gs   (50 lines)

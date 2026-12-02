@@ -4,12 +4,17 @@
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  // Current language.
   function L() { return window.GR ? window.GR.L() : 0; }
+  // Pick Arabic or English.
   function t(a) { return a[L()]; }
+  // Escape text before putting it into HTML.
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  // localStorage get / set / remove in one helper.
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ""; } }
   var SITE = "https://sakereyad123-a11y.github.io/glucorisk-oman/";
 
+  // Call the family endpoints of our Apps Script proxy.
   function api(action, extra) {
     var C = window.GR_CONFIG || {}; if (!C.PROXY_URL) return Promise.reject("noproxy");
     return fetch(C.PROXY_URL, { method: "POST", body: JSON.stringify(Object.assign({ action: action }, extra)) })
@@ -20,10 +25,15 @@
         throw "err" + o.status;
       });
   }
+  // Random 10-character family code (secure random).
   function newCode() { var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", s = "", r = new Uint32Array(10); crypto.getRandomValues(r); for (var i = 0; i < 10; i++) s += a[r[i] % a.length]; return s; }
+  // Readings saved on this device.
   function readLog() { try { return JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) { return []; } }
+  // Date and time in the user's language.
   function fmtT(ts) { var d = new Date(ts); return d.toLocaleDateString(L() ? "en-GB" : "ar-OM", { day: "numeric", month: "short" }) + " " + d.toTimeString().slice(0, 5); }
+  // '5 min ago' style time.
   function ago(ts) { var m = Math.round((Date.now() - ts) / 60000); if (m < 1) return t(["الحين", "just now"]); if (m < 60) return t(["قبل ", ""]) + m + t([" دقيقة", " min ago"]); var h = Math.round(m / 60); if (h < 48) return t(["قبل ", ""]) + h + t([" ساعة", " h ago"]); return fmtT(ts); }
+  // Friendly error message.
   function errText(e) { return e === "oldproxy" ? t(["وضع العائلة يحتاج تحديث سيرفر الموقع (Apps Script) مرة وحدة.", "Family mode needs a one-time update of the site's server (Apps Script)."]) : e === "noproxy" ? t(["وضع العائلة يحتاج اتصال بسيرفر الموقع.", "Family mode needs the site's server."]) : t(["ما قدرنا نوصل للسيرفر. تأكد من الإنترنت.", "Couldn't reach the server. Check your internet."]); }
 
   /* ================= patient side (inside the glucose log) ================= */
@@ -52,6 +62,7 @@
     wrap.id = "famCard"; wrap.className = "card mt noprint"; wrap.style.cssText = "background:#EEF3FB;border-color:#B5C8E8";
     card.parentNode.insertBefore(wrap, card.nextSibling); drawCard();
   };
+  // Family-mode card on the glucose log (turn on / share link / stop).
   function drawCard() {
     var w = $("#famCard"); if (!w) return; var code = ls("gr_fam_code");
     if (!code) {
@@ -83,8 +94,11 @@
 
   /* ================= family-member side: #family ================= */
   var timer = null, lastAlertTs = 0;
+  // Alarm sound for urgent readings.
   function beep() { try { var c = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(function (d) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .2; o.connect(g); g.connect(c.destination); o.start(c.currentTime + d); o.stop(c.currentTime + d + .22); }); } catch (e) {} }
+  // Browser notification for urgent readings.
   function notify(title, body) { try { if (window.Notification && Notification.permission === "granted") new Notification(title, { body: body, icon: "assets/logo.svg" }); } catch (e) {} }
+  // Small SVG chart of the last readings.
   function chart(log) {
     if (log.length < 2) return "";
     var W = 640, H = 200, x0 = 40, x1 = 625, top = 12, base = 175, mx = Math.max(300, Math.max.apply(null, log.map(function (e) { return e.v; })) + 20), mn = 40;
@@ -95,6 +109,7 @@
     log.forEach(function (e, i) { s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(e.v).toFixed(1) + '" r="4.5" fill="' + (e.v < 70 ? "#E24B4A" : e.v > 250 ? "#BA7517" : "#3B6D11") + '"/>'; });
     return s + "</svg>";
   }
+  // Fetch the relative's readings and show alerts (every 30 s).
   function poll() {
     var code = ls("gr_follow"), el = $("#p-family"); if (!el || !code) return;
     api("fam_get", { code: code }).then(function (d) {
@@ -125,6 +140,7 @@
       '<div class="alert amber mt small">' + t(["هذي متابعة للتوعية، مب جهاز طبي. في الطوارئ اتصل 9999.", "This is an awareness tool, not a medical device. In an emergency call 9999."]) + "</div></div></section>";
     if ($("#famNotif")) $("#famNotif").onclick = function () { Notification.requestPermission().then(function () { $("#famNotif").remove(); }); };
   };
+  // Open the family page from a #family=CODE link.
   function onHash() {
     var m = location.hash.match(/^#family=([A-Z0-9]{10})$/);
     if (m) { ls("gr_follow", m[1]); history.replaceState(null, "", "#family"); window.dispatchEvent(new HashChangeEvent("hashchange")); return; }

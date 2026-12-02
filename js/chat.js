@@ -4,8 +4,11 @@
 (function () {
   "use strict";
   var CM = window.CHAT_MODEL, $ = function (s, r) { return (r || document).querySelector(s); };
+  // Current language from the page direction.
   function L() { return document.body.dir === "ltr" ? 1 : 0; }
+  // Pick Arabic or English from an [ar, en] pair.
   function tr(a) { return a[L()]; }
+  // Escape text before putting it into HTML.
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   /* ---------- pixel art (16 x 20) ---------- */
@@ -22,7 +25,9 @@
     run2: ["....OPPPPPPO....", ".....OPPPPO.....", ".....OKKOKKO...."] };
   var ARM_DOWN = [[13, 14, "S"], [13, 15, "S"], [14, 14, "O"], [14, 15, "O"], [14, 16, "O"], [13, 16, "O"]];
   var ARM_UP = [[13, 13, "S"], [13, 12, "O"], [14, 12, "S"], [14, 11, "S"], [15, 11, "O"], [14, 10, "S"], [15, 10, "S"], [15, 9, "S"], [14, 9, "O"], [13, 11, "O"]];
+  // One pixel of the pixel-art sprite.
   function px(x, y, c, cls) { return '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + PAL[c] + '"' + (cls ? ' class="' + cls + '"' : "") + "/>"; }
+  // Draw Abdulmalik as pixel-art SVG.
   function sprite() {
     var s = '<svg class="salem-svg" viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true"><g class="body">';
     ART.slice(0, 17).forEach(function (row, y) {
@@ -40,7 +45,9 @@
   /* ---------- retro sound effects (generated, no audio files) ---------- */
   var SND = { on: true, ctx: null };
   try { SND.on = localStorage.getItem("gr_sound") !== "0"; } catch (e) {}
+  // Create the Web Audio context once.
   function actx() { if (!SND.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; SND.ctx = new C(); } if (SND.ctx.state === "suspended") SND.ctx.resume(); return SND.ctx; }
+  // Play one retro sound-effect note.
   function tone(freq, dur, type, vol, delay, slideTo) {
     if (!SND.on) return; var c = actx(); if (!c) return; var t = c.currentTime + (delay || 0);
     var o = c.createOscillator(), g = c.createGain(); o.type = type || "square"; o.frequency.setValueAtTime(freq, t);
@@ -90,6 +97,7 @@
     doctor: [["راجع الطبيب إذا: نتيجتك متوسطة أو مرتفعة، عندك أعراض، تحليلك في نطاق السكري، أو قراءاتك تتكرر فوق 250 أو تحت 70. الفحص بسيط في أي مركز صحي ⚕️", "See a doctor if: your result is moderate or high, you have symptoms, a lab result is in the diabetes range, or readings keep going over 250 or under 70. The test is simple at any health centre ⚕️"]],
     team: [["الموقع سواه فريق من الطلاب لمسابقة العناية الصحية، وتلقاهم في صفحة «عن النموذج» 🎓", "The site was built by a student team for a healthcare competition — see the About page 🎓"], GO("about")]
   };
+  // Answer built from the user's own risk result.
   function dynResult() {
     var s = window.GR_STATE;
     if (!s) return [["ما سويت الاختبار لين الحين. تبغى نبدأ؟ 14 سؤال بس.", "You haven't taken the test yet. Shall we? Only 14 questions."], GO("quiz")];
@@ -97,12 +105,14 @@
     var f = s.factors.length ? s.factors.join(tr(["، ", ", "])) : tr(["ما فيه عامل واضح", "no clear factor"]);
     return [["مؤشرك " + Math.round(s.p) + "% — خطر " + lv + ". أكثر شي رفعه: " + f + ". جرّب «ماذا لو؟» وشوف كيف ينزل. وتذكّر: المؤشر تقدير، والقرار لفحص الدم ⚕️", "Your index is " + Math.round(s.p) + "% — " + lv + " risk. What raised it most: " + f + ". Try \"What if?\" to see it drop. Remember: it's an estimate; a blood test decides ⚕️"]];
   }
+  // Answer built from the user's latest glucose reading.
   function dynReading() {
     var log = []; try { log = JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) {}
     if (!log.length) return [["ما سجلت أي قراءة لين الحين. سجّل قراءة جهازك وأعلق لك عليها.", "No readings yet. Log one and I'll comment on it."], GO("log")];
     var v = log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }).v;
     return v < 70 ? numAnswer(v) : v > 180 ? numAnswer(v) : [["آخر قراءة " + v + " mg/dL — في النطاق 👍 كمل على كذا.", "Your last reading is " + v + " mg/dL — in range 👍 keep it up."]];
   }
+  // Answer for a glucose number typed in the chat.
   function numAnswer(v) {
     if (v < 54) return [["🚨 " + v + " هبوط شديد! خذ 15 جرام سكر سريع الحين، وإذا في تشوش أو إغماء اتصل 9999.", "🚨 " + v + " is a severe low! Take 15 g of fast sugar now; if confused or fainting, call 9999."]];
     if (v < 70) return [[v + " يعتبر هبوط. " + A.hypo[0][0], v + " is low. " + A.hypo[0][1]]];
@@ -113,8 +123,10 @@
 
   /* ---------- the trained model (must match sklearn char_wb 2–5, sublinear tf, l2) ---------- */
   function norm(s) { return String(s).toLowerCase().replace(/[ً-ٟـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^a-z0-9؀-ۿ ]/g, " ").replace(/\s+/g, " ").trim(); }
+  // Character n-grams (2–5) of each word — the same features scikit-learn used in training.
   function grams(t) { var out = []; t.split(" ").forEach(function (w) { if (!w) return; w = " " + w + " ";
     for (var n = 2; n <= 5; n++) { var off = 0; out.push(w.slice(off, off + n)); while (off + n < w.length) { off++; out.push(w.slice(off, off + n)); } } }); return out; }
+  // Our trained chatbot: TF-IDF + logistic regression in the browser, returns intent and confidence.
   function classify(q) {
     var cnt = {}, z = CM.b.slice(), nrm = 0, vals = {};
     grams(norm(q)).forEach(function (g) { if (CM.w[g] !== undefined) cnt[g] = (cnt[g] || 0) + 1; });
@@ -125,6 +137,7 @@
     return { intent: CM.classes[i], p: ex[i] / s, known: Object.keys(cnt).length };
   }
   var EMERG = /اغماء|إغماء|غيبوب|فاقد الوعي|ما يرد|الم (في )?الصدر|ألم (في )?الصدر|ضيق (في )?التنفس|ما يتنفس|تشنج|اسعاف|إسعاف|chest pain|faint|unconscious|not breathing|can'?t breathe|seizure|ambulance|emergency/i;
+  // Pick the answer: safety rule first, then number rule, then the trained model; unsure → Gemini.
   function reply(q) {
     if (EMERG.test(q)) return { a: A.emergency, why: "safety rule" };
     var num = q.match(/(\d{2,3})/), sugarWord = /سكر|قراء|reading|sugar|glucose|mg/i.test(q);
@@ -136,8 +149,11 @@
   }
 
 
+  window.GR_CHAT = { classify: classify, reply: reply }; // used by tests/
+
   /* ---------- Gemini fallback: our trained model answers what it knows; Gemini answers the rest ---------- */
   var HIST = [];
+  // Short context for Gemini: site features and the user's result/reading.
   function geminiContext() {
     var c = []; if (window.GR_STATE) c.push("User's diabetes risk index from our model: " + Math.round(window.GR_STATE.p) + "% (" + window.GR_STATE.lv + "), top factors: " + window.GR_STATE.factors.join(", "));
     try { var log = JSON.parse(localStorage.getItem("gr_log") || "[]"); if (log.length) { var l = log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }); c.push("Latest glucose-meter reading: " + l.v + " mg/dL"); } } catch (e) {}
@@ -151,7 +167,7 @@
     "If the question is unrelated to health or diabetes, politely say you only help with diabetes topics.";
   // key from config, or saved on this device via  #gkey=KEY  (never sent to a server, never in the repo)
   (function () { var m = location.hash.match(/gkey=([^&]+)/); if (m) { try { localStorage.setItem("gr_gkey", decodeURIComponent(m[1])); } catch (e) {} history.replaceState(null, "", location.pathname + location.search + "#home"); } })();
-  function gkey() { var c = (window.GR_CONFIG || {}).GEMINI_KEY; if (c) return c; try { return localStorage.getItem("gr_gkey") || ""; } catch (e) { return ""; } }
+  // Ask Gemini through the proxy, trying several models with timeouts.
   function askGemini(q) {
     var cfg = window.GR_CONFIG || {}; if (!window.GR_AI_ON()) return Promise.reject("nokey");
     var ctx = geminiContext(), contents = HIST.slice(-6).concat([{ role: "user", parts: [{ text: (ctx ? "[Context: " + ctx + "]\n" : "") + q }] }]);
@@ -167,6 +183,7 @@
   }
   /* ---------- UI ---------- */
   var CHIPS = [["احسب خطري", "Check my risk"], ["وش أعراض السكري؟", "Symptoms?"], ["السكر نازل وش أسوي؟", "My sugar is low"], ["اشرح نتيجتي", "Explain my result"], ["جولة في الموقع", "Tour"]];
+  // Create the chat button, panel and pipe in the page.
   function build() {
     var el = document.createElement("div"); el.id = "salem";
     el.innerHTML = '<div class="salem-bubble" id="sBubble" hidden></div><button class="salem-btn" id="sBtn" aria-label="Abdulmalik">' + sprite() + '</button>' +
@@ -181,8 +198,11 @@
     Array.prototype.forEach.call($("#sChips").children, function (b) { b.onclick = function () { ask(b.textContent); }; });
     $("#sForm").onsubmit = function (e) { e.preventDefault(); var v = $("#sIn").value.trim(); if (v) { ask(v); $("#sIn").value = ""; } };
   }
+  // Mouth animation while answering.
   function talk(ms) { var s = $("#salem"); s.classList.add("talking"); clearTimeout(talk.t); talk.t = setTimeout(function () { s.classList.remove("talking"); }, ms || 1600); }
+  // Add a message bubble to the chat.
   function add(html, who) { var m = document.createElement("div"); m.className = "salem-m " + who; m.innerHTML = html; $("#sMsgs").appendChild(m); $("#sMsgs").scrollTop = 1e6; }
+  // Show an answer with its source label.
   function say(pair, meta) {
     var txt = tr(pair), m = document.createElement("div"), i = 0; m.className = "salem-m bot"; $("#sMsgs").appendChild(m);
     if (/🚨/.test(txt)) { SFX.alert(); act("shake"); }
@@ -192,6 +212,7 @@
       if (i < txt.length) setTimeout(type, 18); else if (meta) m.innerHTML = esc(txt) + '<div class="salem-meta">' + meta + "</div>";
     })();
   }
+  // Handle a user question end to end.
   function ask(q) {
     add(esc(q), "me"); var r = reply(q);
     setTimeout(function () {
@@ -206,25 +227,30 @@
       if (r.a[1]) setTimeout(r.a[1], 900);
     }, 350);
   }
+  // Speech bubble next to Abdulmalik.
   function bubble(html, buttons) {
     var b = $("#sBubble"); b.hidden = false; b.innerHTML = html + (buttons ? '<div class="salem-bb">' + buttons + "</div>" : ""); talk(2500); placeUI();
     var n = 0; (function bl() { SFX.blip(); if (++n < 8) setTimeout(bl, 70); })(); return b;
   }
+  // Hide the speech bubble.
   function hideBubble() { $("#sBubble").hidden = true; document.querySelectorAll(".tour-hl").forEach(function (e) { e.classList.remove("tour-hl"); }); }
 
 
   /* ---------- motion: runs along the bottom to stay under the mouse, jumps and waves ---------- */
   var MV = { x: 16, target: null, dir: 1, frame: 0, last: 0, running: false, busy: false };
+  // Play an animation (jump, wave…).
   function act(kind) {
     var el = $("#salem"); if (!el) return; el.classList.remove(kind); void el.offsetWidth; el.classList.add(kind);
     if (kind === "jump") SFX.jump(); if (kind === "wave") { el.classList.add("waving"); setTimeout(function () { el.classList.remove("waving"); }, 1600); }
     setTimeout(function () { el.classList.remove(kind); }, 900);
   }
+  // Position the chat panel next to Abdulmalik.
   function placeUI() {
     var vw = window.innerWidth, b = $("#sBubble"), p = $("#sPanel");
     if (b) b.style.left = Math.max(8, Math.min(vw - (b.offsetWidth || 300) - 8, MV.x - 20)) + "px";
     if (p) p.style.left = Math.max(8, Math.min(vw - (p.offsetWidth || 360) - 8, MV.x - 20)) + "px";
   }
+  // Start Abdulmalik walking around and running from the mouse.
   function initMotion() {
     var el = $("#salem"); el.style.left = MV.x + "px"; el.style.insetInlineStart = "auto";
     var fine = window.matchMedia && window.matchMedia("(pointer:fine)").matches;
@@ -257,9 +283,13 @@
     return s + "</svg>";
   }
   var warping = false, WS = "idle", wTimers = [], leaveT = null;
+  // setTimeout that can be cancelled with wclear().
   function wt(fn, ms) { wTimers.push(setTimeout(fn, ms)); }
+  // Cancel pending warp-pipe timers.
   function wclear() { wTimers.forEach(clearTimeout); wTimers = []; }
+  // Create the warp pipe element once.
   function ensurePipe(el) { var pipe = $("#sPipe"); if (!pipe) { pipe = document.createElement("div"); pipe.id = "sPipe"; pipe.innerHTML = pipeSVG(); el.appendChild(pipe); } }
+  // Can Abdulmalik do the pipe animation now?
   function canWarp() { return $("#salem") && $("#sPanel").hidden && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
   function diveIn() {                       // pipe rises, he hops and slides in, then waits inside
     var el = $("#salem"); if (!canWarp() || WS === "diving" || WS === "in") return;
@@ -324,6 +354,7 @@
     ["log", ["سجّل قراءات جهاز السكر وشوفها في رسم بياني.", "Log your glucose-meter readings and see them on a chart."]],
     ["about", ["وهنا كيف دربنا النموذج ودقته ومصادرنا.", "And here's how we trained the model, its accuracy, and our sources."]],
     [null, ["وإذا احتجتني، اضغط عليّ واسألني أي سؤال 💬 نبدأ بالاختبار؟", "If you need me, tap me and ask anything 💬 Shall we start the test?"]]];
+  // Guided tour of the site, page by page.
   function startTour(i) {
     i = i || 0; hideBubble(); $("#sPanel").hidden = true; if (location.hash !== "#home" && location.hash) location.hash = "home";
     var st = STEPS[i], last = i === STEPS.length - 1;

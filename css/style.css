@@ -224,16 +224,6 @@ nav a.tour-hl{background:var(--red-50);color:var(--red);box-shadow:0 0 0 3px var
 #salem.warp-out .salem-btn{animation:popout .6s cubic-bezier(.2,1.5,.4,1)}
 @keyframes popout{0%{transform:translateY(110px)}60%{transform:translateY(-26px)}100%{transform:translateY(0)}}
 
-/* neural network animation */
-.nn{width:100%;height:auto}
-.nn-l{stroke:#F7C1C1;stroke-width:1;animation:sig 2.2s ease-in-out infinite}
-@keyframes sig{0%,100%{stroke:#F7C1C1;stroke-width:1}50%{stroke:#A32D2D;stroke-width:1.8}}
-.nn-n{fill:#fff;stroke:#A32D2D;stroke-width:2;animation:fire 2.2s ease-in-out infinite}
-.nn-n.out{fill:#A32D2D}
-@keyframes fire{0%,100%{fill:#fff}50%{fill:#F09595}}
-.nn-n.out{animation:none}
-.nn-t{font-size:12px;fill:#5f5e5a;font-family:inherit}.nn-t.b{font-weight:700;fill:#501313;font-size:14px}
-
 /* entrance dance */
 #sIntro{position:fixed;inset:0;z-index:100;background:rgba(252,235,235,.96);display:flex;align-items:center;justify-content:center;transition:opacity .7s;cursor:pointer}
 #sIntro.fade{opacity:0;background:transparent}

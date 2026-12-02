@@ -124,3 +124,10 @@ with open("../js/chat_model.js", "w", encoding="utf-8") as f:
     f.write("window.CHAT_MODEL = " + json.dumps(export, ensure_ascii=False, separators=(",", ":")) + ";\n")
 for q in ["السكر عندي نازل وش اسوي", "is karak bad", "ابي اعرف خطري", "كم الطبيعي", "حس بالم صدر"]:
     p = clf.predict_proba(vec.transform([norm(q)]))[0]; i = p.argmax(); print(q, "->", clf.classes_[i], round(p[i], 2))
+
+# ---- test fixtures: what scikit-learn predicts, so tests/ can check the browser version gives the same answers
+import random
+random.seed(1)
+qs = random.sample([s for v in DATA.values() for s in v], 120) + ["السكر عندي نازل وش اسوي", "is karak bad", "ابي اعرف خطري", "كم الطبيعي", "وش اعراض السكري", "هل اقدر اصوم رمضان", "what is insulin", "مين سواكم"]
+fx = [{"q": q, "intent": str(clf.classes_[clf.predict_proba(vec.transform([norm(q)]))[0].argmax()])} for q in qs]
+with open("../tests/fixtures_chat.json", "w", encoding="utf-8") as f: json.dump(fx, f, ensure_ascii=False)

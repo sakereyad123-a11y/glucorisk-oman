@@ -3,7 +3,6 @@ window.STR = {
   nav_home:["الرئيسية","Home"], nav_quiz:["احسب خطرك","Risk test"], nav_measure:["كيف يُقاس السكر؟","How sugar is measured"],
   nav_strip:["قارئ الشريط","Strip reader"], nav_meds:["فاحص الأدوية","Medicine checker"], nav_log:["سجل السكر","Glucose log"],
   nav_about:["عن النموذج","About the model"],
-
   hero_title:["نصف مرضى السكري في عُمان لا يعرفون أنهم مرضى","Half of the people with diabetes in Oman don't know they have it"],
   hero_lead:["اعرف خطر إصابتك بالسكري من النوع الثاني في دقيقة واحدة، بشبكة عصبية دربناها على بيانات 253,680 شخص.","Find out your type 2 diabetes risk in one minute, with a neural network we trained on 253,680 people."],
   hero_cta:["احسب خطرك ←","Check your risk →"], hero_cta2:["كيف يُقاس السكر؟","How is sugar measured?"],
@@ -81,20 +80,7 @@ window.STR = {
   doc_conflict:["نتيجة تحليلك تختلف عن تقدير النموذج. في هذه الحالة النموذج قد يكون مخطئاً، ونتيجة التحليل هي الأهم — راجع طبيبك.","Your lab result disagrees with the model's estimate. The model may be wrong here; trust the lab result and see your doctor."],
   doc_bmi:["قيمة BMI عندك خارج النطاق الذي تدرّب عليه النموذج غالباً، فقد تكون النتيجة غير دقيقة. يُفضَّل تقييم طبي.","Your BMI is outside the range the model mostly learned from, so the result may be inaccurate. A medical check is better."],
   doc_border:["مؤشرك قريب من الحد الفاصل بين مستويين، والنموذج أقل ثقة في هذه المنطقة. فحص دم بسيط يحسم الأمر.","Your index is close to the line between two levels, where the model is less certain. A simple blood test settles it."],
-  tips_title:["نصائح بطابع عُماني","Tips with an Omani touch"],
-  tips:[[
-    ["التمر","3 تمرات مع القهوة بدل الصحن. التمر مفيد لكن سكره عالٍ، والكمية هي الفرق."],
-    ["الرز","خلِّ الرز ربع الصحن، والنصف خضار، والربع بروتين (سمك أو دجاج). الرز الأسمر أفضل."],
-    ["الكرك","اطلب الكرك بدون سكر أو بنص سكر. كوبان يومياً بسكر كامل يضيفان سكراً كثيراً."],
-    ["المشي","امشِ 15–20 دقيقة بعد العشاء. العضلات النشيطة تسحب الجلوكوز من الدم."],
-    ["رمضان","إذا كان خطرك مرتفعاً: افحص قبل رمضان، وابدأ الإفطار بالماء وتمرة واحدة، ولا تؤخر السحور."],
-    ["الحلويات","الحلوى العمانية في المناسبات: قطعة صغيرة، ويُفضل بعد وجبة فيها بروتين."]],[
-    ["Dates","3 dates with coffee instead of a plateful. Dates are healthy but sugary — portion is what matters."],
-    ["Rice","Keep rice to a quarter of the plate, half vegetables, a quarter protein (fish or chicken). Brown rice is better."],
-    ["Karak","Order karak without sugar or with half. Two full-sugar cups a day add a lot of sugar."],
-    ["Walking","Walk 15–20 minutes after dinner. Active muscles pull glucose out of the blood."],
-    ["Ramadan","If your risk is high: get checked before Ramadan, break your fast with water and one date, and don't skip suhoor."],
-    ["Sweets","Omani halwa at occasions: a small piece, ideally after a meal with protein."]]],
+  
   print:["اطبع / احفظ PDF","Print / save PDF"], retake:["أعد الاختبار","Retake"],
 
   // measure
@@ -180,28 +166,27 @@ window.STR = {
   md_tip_t:["مهم جداً عند التصوير: خلِّ اسم المادة الفعالة واضحاً","Most important when photographing: make the active ingredient clear"],
   md_tip:["الموقع يتعرف على الدواء من اسم المادة الفعالة (مثل Paracetamol أو Metformin) المكتوب على العلبة، لأن هذا الاسم هو المستخدم في قاعدتنا وفي نشرات FDA. الاسم التجاري يختلف من بلد لبلد، أما المادة الفعالة فواحدة. صوّر الجهة المكتوب عليها المادة الفعالة، في إضاءة جيدة وبدون انعكاس.","The site identifies a medicine by its active ingredient (such as Paracetamol or Metformin) printed on the box, because that name is used in our database and in FDA labels. Brand names differ between countries; the active ingredient doesn't. Photograph the side showing it, in good light, without glare."],
   md_tip_ex:["مثال توضيحي: المادة الفعالة داخل الدائرة","Example: the active ingredient is circled"],
-  nav_plate:["الصحن الذكي","Smart plate"],
-  f_plate:["الصحن الذكي","Smart plate"], f_plate_t:["صوّر أكلك، والذكاء الاصطناعي يحسب السكريات ويقارنها بقراءة سكرك","Photograph your meal; the AI estimates its carbs and relates them to your sugar reading"],
-  pl_title:["🍽️ الصحن الذكي","🍽️ Smart plate"],
-  pl_intro:["صوّر وجبتك أو اختر الأكل من القائمة، ونحسب لك السكريات (الكربوهيدرات) التقريبية وتأثيرها على السكر.","Photograph your meal or pick foods from the list, and we'll estimate its carbohydrates and effect on blood sugar."],
-  pl_photo:["صوّر وجبتك","Photograph your meal"], pl_pick:["أو اختر من الأكل العُماني:","Or pick Omani foods:"],
-  pl_ai:["تعرّف عليه نموذج الذكاء الاصطناعي","Recognised by the AI model"], pl_low:["النموذج غير متأكد من الصورة — اختر الأكل من القائمة","The model isn't sure — pick the food from the list"],
-  pl_nomodel:["نموذج صور الأكل لم يُضف بعد — اختر الأكل من القائمة.","The food-photo model isn't added yet — pick from the list."],
-  pl_other:["الصورة لا تبدو أكلاً يعرفه النموذج — اختر من القائمة.","This doesn't look like a food the model knows — pick from the list."],
-  pl_plate:["صحنك","Your plate"], pl_empty:["الصحن فاضي. أضف أكلاً من القائمة أو صوّر وجبتك.","Your plate is empty. Add food from the list or photograph your meal."],
-  pl_total:["مجموع السكريات التقريبي","Estimated total carbs"], pl_g:["جرام","g"],
-  pl_lv_low:["وجبة خفيفة على السكر 👍","Light on blood sugar 👍"], pl_lv_mid:["وجبة متوسطة — انتبه للكمية","Moderate — watch the portions"], pl_lv_high:["وجبة ثقيلة على السكر","Heavy on blood sugar"],
-  pl_tip_rice:["الرز أكبر مصدر للسكريات في صحنك. خلّه ربع الصحن، والنص خضار.","Rice is the biggest carb source here. Keep it to a quarter of the plate, half vegetables."],
-  pl_tip_drink:["المشروب الغازي سكر سريع. بدّله بماي أو لبن.","Soft drinks are fast sugar. Swap for water or laban."],
-  pl_tip_dates:["3 تمرات تكفي مع القهوة.","Three dates are enough with coffee."],
-  pl_tip_walk:["امشِ 15 دقيقة بعد الأكل — العضلات تسحب السكر من الدم.","Walk 15 minutes after eating — muscles pull sugar from the blood."],
-  pl_cx_high:["آخر قراءة سكر عندك مرتفعة. الأفضل وجبة أخف من هذي، وقِس السكر بعد ساعتين.","Your latest reading is high. A lighter meal is better; check your sugar 2 hours after eating."],
-  pl_cx_low:["آخر قراءة عندك منخفضة (أقل من 70): عالج الهبوط أولاً بـ 15 جرام سكر سريع، ثم كل وجبتك.","Your latest reading is low (under 70): treat it first with 15 g of fast sugar, then eat your meal."],
-  pl_note:["الأرقام تقديرية وتختلف حسب الحجم وطريقة الطبخ (مصدر القيم: USDA FoodData Central وتقديرات للأطباق العُمانية). لا تحسب جرعة الأنسولين منها — اسأل طبيبك أو أخصائي التغذية.","Figures are estimates and vary with size and cooking (values: USDA FoodData Central and estimates for Omani dishes). Don't calculate insulin doses from them — ask your doctor or dietitian."],
-  ai_title:["🧠 كيف يفكر الذكاء الاصطناعي؟","🧠 How does the AI think?"],
-  ai_t:["إجاباتك تدخل 14 خلية، تمر على 32 ثم 16 خلية تعلّمت من 253,680 شخص، وتطلع في النهاية بمؤشر خطر واحد.","Your answers enter 14 neurons, pass through 32 then 16 neurons that learned from 253,680 people, and come out as one risk index."],
-  ai_in:["إجاباتك","Your answers"], ai_out:["مؤشر الخطر","Risk index"],
-  ai_models:["5 نماذج ذكاء اصطناعي في موقع واحد","5 AI models in one site"],
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   intro_skip:["تخطي","Skip"], intro_hi:["أهلاً في GlucoRisk Oman!","Welcome to GlucoRisk Oman!"],
   nav_labs:["اقرأ تحليلك","Read my lab report"], nav_labai:["مختبر الذكاء","Lab AI"],
   f_labai:["مختبر الذكاء الاصطناعي","Lab AI"], f_labai_t:["نموذجين دربناهم: هل عندي سكري؟ وكيف حالتي بعد سنة؟","Two models we trained: do I have diabetes? and my condition in a year"], nav_sos:["🆘 سكري نازل","🆘 Low sugar"],
@@ -251,6 +236,5 @@ window.STR = {
   ab_lim_t:[["البيانات أمريكية، ونسب السكري في عُمان أعلى، فقد يختلف الأداء هنا.","المؤشر ليس احتمالاً دقيقاً ولا تشخيصاً.","الإجابات ذاتية من المستخدم.","الأداة للبالغين فقط."],["The data is from the US, and diabetes rates in Oman are higher, so performance may differ here.","The index isn't an exact probability or a diagnosis.","Answers are self-reported.","The tool is for adults only."]],
   ab_team:["الفريق","The team"], ab_team_t:["[أسماء الفريق — الجامعة — الكلية]","[Team names — University — College]"],
   ab_src:["المصادر","Sources"],
-
   disclaimer:["تنبيه طبي: GlucoRisk Oman أداة توعية وتقدير مبدئي، ولا تغني عن التشخيص الطبي. تشخيص السكري يتم بفحص دم في مركز صحي. النموذج مدرَّب على بيانات أمريكية وقد يختلف أداؤه في عُمان. الحاسبة لا تحفظ إجاباتك ولا ترسلها لأي مكان.","Medical notice: GlucoRisk Oman is an awareness and early-estimate tool, not a medical diagnosis. Diabetes is diagnosed with a blood test at a health centre. The model was trained on US data and may perform differently in Oman. The calculator doesn't save or send your answers."]
 };

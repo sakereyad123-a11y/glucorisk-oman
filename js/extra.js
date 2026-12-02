@@ -2,10 +2,12 @@
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  // Current language (0 Arabic, 1 English).
   function L() { return window.GR ? window.GR.L() : 0; }
+  // Pick Arabic or English from an [ar, en] pair.
   function t(a) { return a[L()]; }
+  // Escape text before putting it into HTML.
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function key() { var c = (window.GR_CONFIG || {}).GEMINI_KEY; if (c) return c; try { return localStorage.getItem("gr_gkey") || ""; } catch (e) { return ""; } }
 
   /* ================= 1. LAB REPORT READER ================= */
   var PROMPT = "You are reading a photo of a medical laboratory report for a diabetes awareness website in Oman. " +
@@ -14,6 +16,7 @@
     "Do NOT guess values you cannot read. Ignore names, ID numbers and any personal data. " +
     "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null,\"chol_total\":number|null,\"ldl\":number|null,\"hdl\":number|null,\"tg\":number|null,\"lipid_unit\":\"mg/dL\"|\"mmol/L\"|null}. " +
     "Never diagnose; say results should be discussed with a doctor. If the image is not a lab report, set readable=false.";
+  // Send a prompt (and optionally a photo) to Gemini through our proxy, try several models with timeouts, and return the JSON answer.
   function gem(b64, prompt) {
     var models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"], last = "";
     if (!window.GR_AI_ON()) return Promise.reject("nokey");
@@ -57,6 +60,7 @@
       img.src = URL.createObjectURL(f);
     };
   };
+  // Show the lab-report results as a table with a status for each test.
   function show(o) {
     if (!o.readable || !o.tests || !o.tests.length) {
       $("#lres").innerHTML = '<div class="alert doc"><b>⚕ ' + t(["ما قدرت أقرأ نتائج واضحة من الصورة", "I couldn't read clear results from this photo"]) + "</b>" + t(["تأكد إنها ورقة تحليل، وإن الأرقام واضحة وبدون انعكاس. وإذا ما نفع، اسأل طبيبك.", "Make sure it's a lab report with clear numbers and no glare. If it still fails, ask your doctor."]) + "</div>"; return;
@@ -78,6 +82,7 @@
   var MPROMPT = "This is a photo of a blood glucose meter (glucometer) screen. Read the main glucose reading shown on the display. " +
     "Return ONLY JSON: {\"readable\":true|false,\"value\":number|null,\"unit\":\"mg/dL\"|\"mmol/L\"|null,\"note\":\"short reason if not readable\"}. " +
     "If the unit is not shown, infer it: values under 35 are mmol/L, otherwise mg/dL. If the screen shows LO or HI, set readable=false and note it. Do not guess digits you cannot see.";
+  // Resize a photo and convert it to base64 JPEG for Gemini.
   function toB64(file, cb) { var img = new Image(); img.onload = function () { var mx = 1400, sc = Math.min(1, mx / Math.max(img.width, img.height)), cv = document.createElement("canvas");
     cv.width = img.width * sc; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cb(cv.toDataURL("image/jpeg", .85)); }; img.src = URL.createObjectURL(file); }
   window.addMeterButton = function () {
@@ -105,8 +110,11 @@
   };
   /* ================= 2. LOW-SUGAR EMERGENCY ================= */
   var timer = null;
+  // Read an instruction aloud on the SOS page.
   function speak(txt) { if (location.hash !== "#sos") return; try { var u = new SpeechSynthesisUtterance(txt); u.lang = L() ? "en-US" : "ar-SA"; u.rate = .95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+  // Short alarm sound.
   function beep() { try { var c = new (window.AudioContext || window.webkitAudioContext)(); [0, .3, .6].forEach(function (d) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(c.destination); o.start(c.currentTime + d); o.stop(c.currentTime + d + .2); }); } catch (e) {} }
+  // Saved family phone number for SOS.
   function fam() { try { return localStorage.getItem("gr_family") || ""; } catch (e) { return ""; } }
   window.renderSOS = function () {
     var el = $("#p-sos"); if (!el) return;
@@ -131,7 +139,9 @@
     $("#sendWA").onclick = function () { var n = num().replace("+", ""); msg(function (m) { location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent(m); }); };
     $("#sendSMS").onclick = function () { var n = num(); msg(function (m) { location.href = "sms:" + n + "?&body=" + encodeURIComponent(m); }); };
   };
+  // Replace the SOS step box content.
   function box(html) { var b = $("#sosStep"); if (b) b.innerHTML = html; }
+  // SOS step 1: take 15 g of fast sugar.
   function step1(round) {
     clearInterval(timer); round = round || 1;
     var say = t(["خذ الحين 15 جرام سكر سريع: نص كوب عصير، أو ملعقة كبيرة سكر أو عسل، أو 3 إلى 4 حبات حلاوة جلوكوز.", "Take 15 grams of fast sugar now: half a cup of juice, a tablespoon of sugar or honey, or 3 to 4 glucose tablets."]);
@@ -140,6 +150,7 @@
     speak(say);
     $("#took").onclick = function () { step2(round); };
   }
+  // SOS step 2: 15-minute timer, then re-check.
   function step2(round) {
     var end = Date.now() + 15 * 60000;
     box("<h3>" + t(["الخطوة 2: انتظر 15 دقيقة", "Step 2: wait 15 minutes"]) + '</h3><div id="clock" class="ltr" style="font-size:64px;font-weight:800;color:#A32D2D;text-align:center">15:00</div><p class="center">' +
@@ -150,6 +161,7 @@
       c.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); if (!s) { clearInterval(timer); beep(); step3(round); } }, 500);
     $("#skipT").onclick = function () { clearInterval(timer); step3(round); };
   }
+  // SOS step 3: sugar is back up, eat a snack.
   function step3(round) {
     var say = t(["الحين قِس السكر مرة ثانية وأدخل الرقم.", "Now measure your sugar again and enter the number."]);
     box("<h3>" + t(["الخطوة 3", "Step 3"]) + "</h3><p style=\"font-size:20px;font-weight:700\">🩸 " + say + '</p><div class="row" style="align-items:flex-end"><div class="q"><input type="number" id="again" placeholder="mg/dL"></div><div class="q"><button class="btn" id="chk">' + t(["تحقق", "Check"]) + '</button></div></div><div id="res3"></div>');

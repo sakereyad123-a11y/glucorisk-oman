@@ -3,8 +3,11 @@
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  // Current language.
   function L() { return window.GR ? window.GR.L() : 0; }
+  // Pick Arabic or English.
   function t(a) { return a[L()]; }
+  // Escape text before putting it into HTML.
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   // forward pass of the exported model: standardise -> layers (ReLU between, sigmoid / identity at the end)
@@ -19,10 +22,13 @@
   // per-feature contribution for the (linear) best models = weight x standardised value
   function contrib(net, x) { var W = net.layers[0].W; return x.map(function (v, i) { return W[i][0] * (v - net.mean[i]) / net.scale[i]; }); }
 
+  window.LAB_RUN = run; // used by tests/
   var pre = {}; // values passed from the lab-report reader
   window.GR_LABAI_FILL = function (o) { pre = o || {}; location.hash = "labai"; window.renderLabAI(); };
 
+  // Read a number field (null if empty).
   function num(id) { var v = parseFloat(($("#" + id) || {}).value); return isFinite(v) ? v : null; }
+  // HTML for one number input.
   function field(id, lab, ph, val, hint) {
     return '<div class="q"><label class="t">' + lab + '</label><input type="number" step="any" id="' + id + '" placeholder="' + ph + '" value="' + (val == null ? "" : esc(val)) + '">' + (hint ? '<div class="small">' + hint + "</div>" : "") + "</div>";
   }
