@@ -15,7 +15,7 @@
     "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null}. " +
     "Never diagnose; say results should be discussed with a doctor. If the image is not a lab report, set readable=false.";
   function gem(b64) {
-    var models = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"], K = key(), last = "";
+    var models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"], K = key(), last = "";
     if (!K) return Promise.reject("nokey");
     function go(i) {
       if (i >= models.length) return Promise.reject("fail:" + last);
@@ -50,7 +50,7 @@
         var max = 1600, sc = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement("canvas");
         cv.width = img.width * sc; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
         var data = cv.toDataURL("image/jpeg", .85); $("#limg").src = data; $("#limg").style.display = "block";
-        $("#lres").innerHTML = '<span class="spinner"></span> ' + t(["الذكاء الاصطناعي يقرأ التحليل…", "The AI is reading your report…"]);
+        $("#lres").innerHTML = '<span class="spinner"></span> ' + t(["الذكاء الاصطناعي يقرأ التحليل… قد ياخذ حتى دقيقة", "The AI is reading your report… this can take up to a minute"]);
         gem(data.split(",")[1]).then(show, function (e) { console.warn("lab reader:", e);
           $("#lres").innerHTML = '<div class="alert doc"><b>⚕ ' + t(["تعذّرت قراءة التحليل", "Couldn't read the report"]) + "</b>" +
             t(e === "nokey" ? ["المساعد الذكي غير متصل في هذا الجهاز.", "The AI assistant isn't connected on this device."] : ["جرّب صورة أوضح في إضاءة جيدة، أو أدخل الأرقام بنفسك في «احسب خطرك». ولفهم نتائجك، اسأل طبيبك.", "Try a clearer photo in good light, or type the numbers in the risk test. Ask your doctor to explain your results."]) + '<div class="small ltr" style="margin-top:4px;opacity:.6">' + esc(String(e).slice(0, 40)) + "</div></div>";
