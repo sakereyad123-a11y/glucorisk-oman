@@ -6,7 +6,7 @@
 ==================================================================
 
 ##################################################################
-# FILE: README.md   (80 lines)
+# FILE: README.md   (77 lines)
 ##################################################################
 # GlucoRisk Oman 🩸 C₆H₁₂O₆
 
@@ -84,9 +84,6 @@ tests/             automated tests                   assets/          logo + tra
 docs/              report + full code file
 ```
 
-## Team
-[Team names — University — College]
-
 > Medical notice: awareness and early-estimate tool only, not a diagnosis. Models are trained on US data and may perform differently in Oman.
 
 ##################################################################
@@ -100,7 +97,7 @@ docs/              report + full code file
 <title>GlucoRisk Oman</title>
 <meta name="description" content="GlucoRisk Oman — AI-powered type 2 diabetes risk calculator for Oman. حاسبة خطر الإصابة بالسكري بالذكاء الاصطناعي.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=2030">
+<link rel="stylesheet" href="css/style.css?v=2020">
 </head>
 <body dir="rtl">
 <header>
@@ -126,17 +123,17 @@ docs/              report + full code file
 </main>
 <footer class="disclaimer" id="disc"></footer>
 <noscript>This site needs JavaScript. / يحتاج الموقع تفعيل JavaScript.</noscript>
-<script src="js/config.js?v=2030"></script>
-<script src="js/model.js?v=2030"></script>
-<script src="js/i18n.js?v=2030"></script>
-<script src="js/meds.js?v=2030"></script>
-<script src="js/app.js?v=2030"></script>
-<script src="js/extra.js?v=2030"></script>
-<script src="js/lab_models.js?v=2030"></script>
-<script src="js/labai.js?v=2030"></script>
-<script src="js/family.js?v=2030"></script>
-<script src="js/chat_model.js?v=2030"></script>
-<script src="js/chat.js?v=2030"></script>
+<script src="js/config.js?v=2020"></script>
+<script src="js/model.js?v=2020"></script>
+<script src="js/i18n.js?v=2020"></script>
+<script src="js/meds.js?v=2020"></script>
+<script src="js/app.js?v=2020"></script>
+<script src="js/extra.js?v=2020"></script>
+<script src="js/lab_models.js?v=2020"></script>
+<script src="js/labai.js?v=2020"></script>
+<script src="js/family.js?v=2020"></script>
+<script src="js/chat_model.js?v=2020"></script>
+<script src="js/chat.js?v=2020"></script>
 </body>
 </html>
 
@@ -169,7 +166,7 @@ window.GR_GEMINI = function (model, body, signal) {
 window.GR_AI_ON = function () { var C = window.GR_CONFIG || {}; if (C.PROXY_URL || C.GEMINI_KEY) return true; try { return !!localStorage.getItem("gr_gkey"); } catch (e) { return false; } };
 
 ##################################################################
-# FILE: js/i18n.js   (240 lines)
+# FILE: js/i18n.js   (239 lines)
 ##################################################################
 // GlucoRisk Oman — every piece of text in Arabic and English: key: [Arabic, English]
 window.STR = {
@@ -407,7 +404,6 @@ window.STR = {
   ab_safe_t:[["عند وجود أعراض، أو نتيجة تحليل في نطاق السكري.","عندما تختلف نتيجة تحليلك عن تقدير النموذج.","عندما يكون مؤشرك قريباً من الحد الفاصل، أو قيمك خارج نطاق التدريب.","عندما لا يستطيع قارئ الشريط أو فاحص الأدوية القراءة بثقة كافية.","عند قراءات سكر خطيرة في السجل."],["When you report symptoms or a lab result in the diabetes range.","When your lab result disagrees with the model.","When your index is near a cut-off, or your values are outside the training range.","When the strip reader or medicine checker can't read with enough confidence.","When your log shows dangerous readings."]],
   ab_lim:["القيود","Limitations"],
   ab_lim_t:[["البيانات أمريكية، ونسب السكري في عُمان أعلى، فقد يختلف الأداء هنا.","المؤشر ليس احتمالاً دقيقاً ولا تشخيصاً.","الإجابات ذاتية من المستخدم.","الأداة للبالغين فقط."],["The data is from the US, and diabetes rates in Oman are higher, so performance may differ here.","The index isn't an exact probability or a diagnosis.","Answers are self-reported.","The tool is for adults only."]],
-  ab_team:["الفريق","The team"], ab_team_t:["[أسماء الفريق — الجامعة — الكلية]","[Team names — University — College]"],
   ab_src:["المصادر","Sources"],
   disclaimer:["تنبيه طبي: GlucoRisk Oman أداة توعية وتقدير مبدئي، ولا تغني عن التشخيص الطبي. تشخيص السكري يتم بفحص دم في مركز صحي. النموذج مدرَّب على بيانات أمريكية وقد يختلف أداؤه في عُمان. الحاسبة لا تحفظ إجاباتك ولا ترسلها لأي مكان.","Medical notice: GlucoRisk Oman is an awareness and early-estimate tool, not a medical diagnosis. Diabetes is diagnosed with a blood test at a health centre. The model was trained on US data and may perform differently in Oman. The calculator doesn't save or send your answers."]
 };
@@ -1174,7 +1170,7 @@ window.MEDS = [
       '<div class="card reveal mt"><h3>' + T("ab_imp") + "</h3><p>" + T("ab_imp_t") + "</p></div>" +
       '<h3 class="mt">' + T("ab_figs") + '</h3><div class="grid2 figs">' + figs.map(function (f) { return '<figure class="reveal" style="margin:0"><img loading="lazy" src="assets/figures/' + f[0] + '.png" alt="' + f[1] + '"><figcaption class="small center ltr">' + f[1] + "</figcaption></figure>"; }).join("") + "</div>" +
       '<div class="grid2 mt"><div class="card reveal"><h3>' + T("ab_ai") + "</h3>" + li("ab_ai_t") + '</div><div class="card reveal"><h3>⚕ ' + T("ab_safe") + "</h3>" + li("ab_safe_t") + "</div></div>" +
-      '<div class="grid2 mt"><div class="card reveal"><h3>' + T("ab_lim") + "</h3>" + li("ab_lim_t") + '</div><div class="card reveal"><h3>' + T("ab_team") + "</h3><p>" + T("ab_team_t") + "</p></div></div>" +
+      '<div class="card reveal mt"><h3>' + T("ab_lim") + "</h3>" + li("ab_lim_t") + "</div>" +
       '<div class="card reveal mt" id="sources"><h3>' + T("ab_src") + '</h3><ol class="small ltr" style="text-align:left">' + gen.concat(meds).map(function (s) { return '<li><a href="' + s[1] + '" target="_blank" rel="noopener">' + esc(s[0]) + "</a></li>"; }).join("") + "</ol></div></div></section>";
   }
 

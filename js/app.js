@@ -672,7 +672,7 @@
       '<div class="card reveal mt"><h3>' + T("ab_imp") + "</h3><p>" + T("ab_imp_t") + "</p></div>" +
       '<h3 class="mt">' + T("ab_figs") + '</h3><div class="grid2 figs">' + figs.map(function (f) { return '<figure class="reveal" style="margin:0"><img loading="lazy" src="assets/figures/' + f[0] + '.png" alt="' + f[1] + '"><figcaption class="small center ltr">' + f[1] + "</figcaption></figure>"; }).join("") + "</div>" +
       '<div class="grid2 mt"><div class="card reveal"><h3>' + T("ab_ai") + "</h3>" + li("ab_ai_t") + '</div><div class="card reveal"><h3>⚕ ' + T("ab_safe") + "</h3>" + li("ab_safe_t") + "</div></div>" +
-      '<div class="grid2 mt"><div class="card reveal"><h3>' + T("ab_lim") + "</h3>" + li("ab_lim_t") + '</div><div class="card reveal"><h3>' + T("ab_team") + "</h3><p>" + T("ab_team_t") + "</p></div></div>" +
+      '<div class="card reveal mt"><h3>' + T("ab_lim") + "</h3>" + li("ab_lim_t") + "</div>" +
       '<div class="card reveal mt" id="sources"><h3>' + T("ab_src") + '</h3><ol class="small ltr" style="text-align:left">' + gen.concat(meds).map(function (s) { return '<li><a href="' + s[1] + '" target="_blank" rel="noopener">' + esc(s[0]) + "</a></li>"; }).join("") + "</ol></div></div></section>";
   }
 

@@ -74,7 +74,4 @@ tests/             automated tests                   assets/          logo + tra
 docs/              report + full code file
 ```
 
-## Team
-[Team names — University — College]
-
 > Medical notice: awareness and early-estimate tool only, not a diagnosis. Models are trained on US data and may perform differently in Oman.
