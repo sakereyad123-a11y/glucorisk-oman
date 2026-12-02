@@ -6,7 +6,7 @@
 ==================================================================
 
 ##################################################################
-# FILE: index.html   (45 lines)
+# FILE: index.html   (47 lines)
 ##################################################################
 <!DOCTYPE html>
 <html lang="ar">
@@ -16,7 +16,7 @@
 <title>GlucoRisk Oman</title>
 <meta name="description" content="GlucoRisk Oman — AI-powered type 2 diabetes risk calculator for Oman. حاسبة خطر الإصابة بالسكري بالذكاء الاصطناعي.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=1950">
+<link rel="stylesheet" href="css/style.css?v=2005">
 </head>
 <body dir="rtl">
 <header>
@@ -37,20 +37,22 @@
   <div class="page" id="p-strip"></div>
   <div class="page" id="p-meds"></div>
   <div class="page" id="p-log"></div>
+  <div class="page" id="p-family"></div>
   <div class="page" id="p-about"></div>
 </main>
 <footer class="disclaimer" id="disc"></footer>
 <noscript>This site needs JavaScript. / يحتاج الموقع تفعيل JavaScript.</noscript>
-<script src="js/config.js?v=1950"></script>
-<script src="js/model.js?v=1950"></script>
-<script src="js/i18n.js?v=1950"></script>
-<script src="js/meds.js?v=1950"></script>
-<script src="js/app.js?v=1950"></script>
-<script src="js/extra.js?v=1950"></script>
-<script src="js/lab_models.js?v=1950"></script>
-<script src="js/labai.js?v=1950"></script>
-<script src="js/chat_model.js?v=1950"></script>
-<script src="js/chat.js?v=1950"></script>
+<script src="js/config.js?v=2005"></script>
+<script src="js/model.js?v=2005"></script>
+<script src="js/i18n.js?v=2005"></script>
+<script src="js/meds.js?v=2005"></script>
+<script src="js/app.js?v=2005"></script>
+<script src="js/extra.js?v=2005"></script>
+<script src="js/lab_models.js?v=2005"></script>
+<script src="js/labai.js?v=2005"></script>
+<script src="js/family.js?v=2005"></script>
+<script src="js/chat_model.js?v=2005"></script>
+<script src="js/chat.js?v=2005"></script>
 </body>
 </html>
 
@@ -428,7 +430,7 @@ window.MEDS = [
 ];
 
 ##################################################################
-# FILE: js/app.js   (695 lines)
+# FILE: js/app.js   (696 lines)
 ##################################################################
 /* GlucoRisk Oman — app logic. Pure JavaScript, no server. */
 (function () {
@@ -454,7 +456,7 @@ window.MEDS = [
   }
   function applyLang() { document.documentElement.lang = L ? "en" : "ar"; document.body.dir = L ? "ltr" : "rtl"; document.title = "GlucoRisk Oman — " + T("nav_quiz"); }
   function route() {
-    var h = (location.hash || "#home").slice(1); if (PAGES.indexOf(h) < 0 && h !== "result") h = "home";
+    var h = (location.hash || "#home").slice(1); if (PAGES.indexOf(h) < 0 && h !== "result" && h !== "family") h = "home";
     if (h === "result" && !lastX) h = "quiz";
     $$(".page").forEach(function (p) { p.classList.toggle("active", p.id === "p-" + h); });
     $$("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.p === h || (h === "result" && a.dataset.p === "quiz")); });
@@ -1016,8 +1018,9 @@ window.MEDS = [
       if (mg < 20 || mg > 600) { $("#lalerts").innerHTML = notFound("lg_odd", "lg_odd_t"); return; }
       var log = store.get(); log.push({ v: mg, t: +$("#lt").value, ts: new Date($("#lw").value || Date.now()).getTime() }); log.sort(function (a, b) { return a.ts - b.ts; });
       store.set(log); $("#lv").value = ""; drawLog(mg);
+      if (window.GR_ON_LOG) window.GR_ON_LOG(log, true);
     };
-    $("#lclr").onclick = function () { if (confirm(T("lg_sure"))) { store.set([]); drawLog(); } };
+    $("#lclr").onclick = function () { if (confirm(T("lg_sure"))) { store.set([]); drawLog(); if (window.GR_ON_LOG) window.GR_ON_LOG([], false); } };
     $("#waNum").onchange = function () { saveWa($("#waNum").value); };
     $("#waSend").onclick = function () {
       var n = saveWa($("#waNum").value).replace(/^\+/, "").replace(/^00/, ""); $("#waErr").textContent = "";
@@ -1066,7 +1069,7 @@ window.MEDS = [
     $("#lchart").innerHTML = s;
     $("#ltable").innerHTML = '<div class="tbl mt"><table><tr><th>' + T("lg_time") + "</th><th>" + T("lg_type") + "</th><th>" + T("lg_val") + "</th><th></th></tr>" +
       log.slice().reverse().map(function (e) { return '<tr><td class="ltr">' + df(new Date(e.ts)) + "</td><td>" + lt[e.t] + '</td><td><span class="pill ' + (e.v < 70 ? "r" : inTarget(e) ? "g" : "a") + ' ltr">' + e.v + ' mg/dL</span></td><td><button class="lang" style="font-size:12px" data-ts="' + e.ts + '">' + T("lg_del") + "</button></td></tr>"; }).join("") + "</table></div>";
-    $$("#ltable button").forEach(function (b) { b.onclick = function () { store.set(store.get().filter(function (e) { return String(e.ts) !== b.dataset.ts; })); drawLog(); }; });
+    $$("#ltable button").forEach(function (b) { b.onclick = function () { store.set(store.get().filter(function (e) { return String(e.ts) !== b.dataset.ts; })); drawLog(); if (window.GR_ON_LOG) window.GR_ON_LOG(store.get(), false); }; });
   }
 
   /* ---------------- ABOUT ---------------- */
@@ -1119,7 +1122,7 @@ window.MEDS = [
 
   /* ---------------- boot ---------------- */
   window.GR = { T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
-  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderLabAI) window.renderLabAI(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); renderAbout(); }
+  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderLabAI) window.renderLabAI(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); if (window.addFamilyCard) window.addFamilyCard(); if (window.renderFamily && location.hash === "#family") window.renderFamily(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };
     applyLang(); renderAll(); route();
@@ -1412,6 +1415,146 @@ window.MEDS = [
     };
     if (pre.tc || pre.ldl || pre.hdl || pre.tg) { $("#outB").innerHTML = '<div class="alert green mt">✓ ' + t(["نقلنا أرقام تحليلك. كمّل العمر والـ BMI والضغط، وبعدين اضغط «توقّع».", "We copied your lab numbers. Add age, BMI and blood pressure, then press Predict."]) + "</div>"; $("#bAge").focus(); }
   };
+})();
+
+##################################################################
+# FILE: js/family.js   (136 lines)
+##################################################################
+/* GlucoRisk Oman — Family mode: a son or daughter follows a parent's glucose readings from their own phone
+   and gets an alert when a reading is low (<70) or very high (>300).
+   Readings are stored under a random 10-character family code through our Apps Script (server/gemini_proxy.gs). */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function L() { return window.GR ? window.GR.L() : 0; }
+  function t(a) { return a[L()]; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ""; } }
+  var SITE = "https://sakereyad123-a11y.github.io/glucorisk-oman/";
+
+  function api(action, extra) {
+    var C = window.GR_CONFIG || {}; if (!C.PROXY_URL) return Promise.reject("noproxy");
+    return fetch(C.PROXY_URL, { method: "POST", body: JSON.stringify(Object.assign({ action: action }, extra)) })
+      .then(function (r) { return r.json(); }).then(function (o) {
+        if (o.status === 200) return JSON.parse(o.body);
+        if (o.status === 404) throw "notfound";
+        if (o.status === 400 && /model not allowed/.test(o.body)) throw "oldproxy"; // proxy not updated yet
+        throw "err" + o.status;
+      });
+  }
+  function newCode() { var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", s = "", r = new Uint32Array(10); crypto.getRandomValues(r); for (var i = 0; i < 10; i++) s += a[r[i] % a.length]; return s; }
+  function readLog() { try { return JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) { return []; } }
+  function fmtT(ts) { var d = new Date(ts); return d.toLocaleDateString(L() ? "en-GB" : "ar-OM", { day: "numeric", month: "short" }) + " " + d.toTimeString().slice(0, 5); }
+  function ago(ts) { var m = Math.round((Date.now() - ts) / 60000); if (m < 1) return t(["الحين", "just now"]); if (m < 60) return t(["قبل ", ""]) + m + t([" دقيقة", " min ago"]); var h = Math.round(m / 60); if (h < 48) return t(["قبل ", ""]) + h + t([" ساعة", " h ago"]); return fmtT(ts); }
+  function errText(e) { return e === "oldproxy" ? t(["وضع العائلة يحتاج تحديث سيرفر الموقع (Apps Script) مرة وحدة.", "Family mode needs a one-time update of the site's server (Apps Script)."]) : e === "noproxy" ? t(["وضع العائلة يحتاج اتصال بسيرفر الموقع.", "Family mode needs the site's server."]) : t(["ما قدرنا نوصل للسيرفر. تأكد من الإنترنت.", "Couldn't reach the server. Check your internet."]); }
+
+  /* ================= patient side (inside the glucose log) ================= */
+  function push() {
+    var code = ls("gr_fam_code"); if (!code) return Promise.resolve();
+    return api("fam_put", { code: code, data: { name: ls("gr_fam_name"), log: readLog() } }).then(function () { ls("gr_fam_sync", String(Date.now())); var s = $("#famSync"); if (s) s.textContent = t(["✓ آخر مزامنة: ", "✓ Last sync: "]) + ago(Date.now()); },
+      function (e) { var s = $("#famSync"); if (s) s.textContent = "⚠ " + errText(e); });
+  }
+  window.GR_ON_LOG = function (log, added) {
+    push(); if (!added) return;
+    var code = ls("gr_fam_code"), last = log.length ? log[log.length - 1] : null;
+    if (!code || !last || !(last.v < 70 || last.v > 300) || Date.now() - last.ts > 3 * 36e5) return;
+    // urgent reading: offer to alert the family on WhatsApp straight away
+    setTimeout(function () {
+      var box = $("#lalerts"), n = (ls("gr_wa_log") || ls("gr_family")).replace(/[^\d]/g, ""); if (!box) return;
+      if (/^[79]\d{7}$/.test(n)) n = "968" + n;
+      var msg = (last.v < 70 ? t(["🚨 سكري نازل: ", "🚨 Low sugar: "]) : t(["🚨 سكري مرتفع جداً: ", "🚨 Very high sugar: "])) + last.v + " mg/dL — " + fmtT(last.ts) + "\n" + t(["تابع قراءاتي هنا: ", "Follow my readings here: "]) + SITE + "#family=" + code;
+      box.innerHTML += '<div class="alert doc mt"><b>👨‍👩‍👧 ' + t(["نبّه أهلك", "Alert your family"]) + "</b>" + t(["أهلك المتابعين بيشوفون التنبيه في صفحة العائلة. تبي ترسل لهم واتساب بعد؟", "Family members following you will see the alert on their family page. Send them a WhatsApp too?"]) +
+        '<div class="mt"><a class="btn" style="background:#25D366;border-color:#25D366" target="_blank" rel="noopener" href="https://wa.me/' + n + "?text=" + encodeURIComponent(msg) + '">📲 ' + t(["نبّههم على واتساب", "Alert them on WhatsApp"]) + "</a></div></div>";
+    }, 300);
+  };
+
+  window.addFamilyCard = function () {
+    var anchor = $("#waSend"); if (!anchor || $("#famCard")) return;
+    var card = anchor.closest(".card"), wrap = document.createElement("div");
+    wrap.id = "famCard"; wrap.className = "card mt noprint"; wrap.style.cssText = "background:#EEF3FB;border-color:#B5C8E8";
+    card.parentNode.insertBefore(wrap, card.nextSibling); drawCard();
+  };
+  function drawCard() {
+    var w = $("#famCard"); if (!w) return; var code = ls("gr_fam_code");
+    if (!code) {
+      w.innerHTML = "<b>👨‍👩‍👧 " + t(["وضع العائلة", "Family mode"]) + '</b><div class="small">' + t(["خلّ ولدك أو بنتك يتابعون قراءاتك من جوالهم، ويوصلهم تنبيه لو نزل السكر تحت 70 أو ارتفع فوق 300.", "Let your son or daughter follow your readings from their phone, with an alert if sugar drops below 70 or goes above 300."]) + "</div>" +
+        '<div class="row mt" style="align-items:flex-end"><div class="q" style="flex:2"><label class="t">' + t(["اسمك كما يشوفه أهلك", "Your name as your family sees it"]) + '</label><input type="text" id="famName" maxlength="40" placeholder="' + t(["مثلاً: الوالد", "e.g. Dad"]) + '"></div>' +
+        '<div class="q" style="flex:0"><button class="btn" id="famOn">' + t(["فعّل", "Turn on"]) + '</button></div></div><div class="err" id="famErr"></div>';
+      $("#famOn").onclick = function () {
+        var nm = $("#famName").value.trim(); if (!nm) { $("#famErr").textContent = t(["اكتب اسمك أول.", "Type your name first."]); return; }
+        var c = newCode(); $("#famErr").textContent = t(["لحظة…", "One moment…"]);
+        api("fam_put", { code: c, data: { name: nm, log: readLog() } }).then(function () { ls("gr_fam_code", c); ls("gr_fam_name", nm); ls("gr_fam_sync", String(Date.now())); drawCard(); },
+          function (e) { $("#famErr").textContent = errText(e); });
+      };
+      return;
+    }
+    var link = SITE + "#family=" + code, n = (ls("gr_wa_log") || ls("gr_family")).replace(/[^\d]/g, ""); if (/^[79]\d{7}$/.test(n)) n = "968" + n;
+    var msg = t(["تابع قراءات السكر حقي على GlucoRisk Oman، ويوصلك تنبيه لو صار عندي هبوط أو ارتفاع شديد:\n", "Follow my blood sugar readings on GlucoRisk Oman, with an alert if I go very low or very high:\n"]) + link;
+    var sync = +ls("gr_fam_sync");
+    w.innerHTML = "<b>👨‍👩‍👧 " + t(["وضع العائلة مفعّل", "Family mode is on"]) + " — " + esc(ls("gr_fam_name")) + '</b><div class="small" id="famSync">' + (sync ? t(["✓ آخر مزامنة: ", "✓ Last sync: "]) + ago(sync) : "") + "</div>" +
+      '<div class="small mt">' + t(["أرسل هالرابط لأهلك. أي أحد عنده الرابط يقدر يشوف قراءاتك، فلا تنشره.", "Send this link to your family. Anyone with the link can see your readings, so don't post it publicly."]) + "</div>" +
+      '<div class="ltr small" style="background:#fff;border:1px dashed #B5C8E8;border-radius:8px;padding:6px 10px;margin:6px 0;word-break:break-all">' + esc(link) + "</div>" +
+      '<a class="btn" style="background:#25D366;border-color:#25D366" target="_blank" rel="noopener" href="https://wa.me/' + n + "?text=" + encodeURIComponent(msg) + '">📲 ' + t(["أرسل الرابط على واتساب", "Send the link on WhatsApp"]) + "</a> " +
+      '<button class="btn ghost sm" id="famCopy">' + t(["انسخ الرابط", "Copy link"]) + '</button> <button class="btn ghost sm" id="famOff">' + t(["أوقف المشاركة", "Stop sharing"]) + "</button>";
+    $("#famCopy").onclick = function () { try { navigator.clipboard.writeText(link); this.textContent = "✓"; } catch (e) {} };
+    $("#famOff").onclick = function () {
+      if (!confirm(t(["توقف المشاركة؟ الرابط القديم بيوقف يشتغل عند أهلك.", "Stop sharing? The old link will stop working for your family."]))) return;
+      api("fam_del", { code: code }).then(null, function () {}); ls("gr_fam_code", null); drawCard();
+    };
+  }
+
+  /* ================= family-member side: #family ================= */
+  var timer = null, lastAlertTs = 0;
+  function beep() { try { var c = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(function (d) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .2; o.connect(g); g.connect(c.destination); o.start(c.currentTime + d); o.stop(c.currentTime + d + .22); }); } catch (e) {} }
+  function notify(title, body) { try { if (window.Notification && Notification.permission === "granted") new Notification(title, { body: body, icon: "assets/logo.svg" }); } catch (e) {} }
+  function chart(log) {
+    if (log.length < 2) return "";
+    var W = 640, H = 200, x0 = 40, x1 = 625, top = 12, base = 175, mx = Math.max(300, Math.max.apply(null, log.map(function (e) { return e.v; })) + 20), mn = 40;
+    var X = function (i) { return x0 + i / (log.length - 1) * (x1 - x0); }, Y = function (v) { return base - (v - mn) / (mx - mn) * (base - top); };
+    var s = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;direction:ltr">';
+    [70, 180, 300].forEach(function (g) { s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="' + (g === 180 ? "#C0DD97" : "#F09595") + '" stroke-dasharray="4 4"/><text x="' + (x0 - 6) + '" y="' + (Y(g) + 4) + '" text-anchor="end" font-size="11" fill="#888">' + g + "</text>"; });
+    s += '<path d="' + log.map(function (e, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(e.v).toFixed(1); }).join(" ") + '" fill="none" stroke="#A32D2D" stroke-width="2.5"/>';
+    log.forEach(function (e, i) { s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(e.v).toFixed(1) + '" r="4.5" fill="' + (e.v < 70 ? "#E24B4A" : e.v > 250 ? "#BA7517" : "#3B6D11") + '"/>'; });
+    return s + "</svg>";
+  }
+  function poll() {
+    var code = ls("gr_follow"), el = $("#p-family"); if (!el || !code) return;
+    api("fam_get", { code: code }).then(function (d) {
+      var log = d.log || [], last = log[log.length - 1], lt = (window.STR && window.STR.lt) ? window.STR.lt[L()] : [];
+      if (!last) { $("#famBody").innerHTML = '<div class="alert amber">' + t(["ما فيه قراءات للحين.", "No readings yet."]) + "</div>"; return; }
+      var low = last.v < 70, high = last.v > 300, fresh = Date.now() - last.ts < 6 * 36e5, urgent = (low || high) && fresh;
+      var week = log.filter(function (e) { return e.ts > Date.now() - 7 * 864e5; }), avg = week.length ? Math.round(week.reduce(function (a, e) { return a + e.v; }, 0) / week.length) : null;
+      $("#famBody").innerHTML =
+        (urgent ? '<div class="alert doc" style="font-size:18px;animation:pulse 1s infinite"><b>🚨 ' + (low ? t(["السكر نازل!", "Sugar is LOW!"]) : t(["السكر مرتفع جداً!", "Sugar is VERY HIGH!"])) + "</b>" +
+          (low ? t(["اتصل فيه الحين وتأكد إنه أخذ 15 جرام سكر سريع (نص كوب عصير). إذا ما يرد أو مب واعي، اتصل بالإسعاف 9999.", "Call now and make sure they take 15 g of fast sugar (half a cup of juice). If they don't answer or aren't alert, call 9999."])
+               : t(["اتصل فيه وتأكد إنه بخير ويشرب ماي. إذا عنده تعب أو ترجيع أو دوخة، ودّوه الطوارئ.", "Call and check they're OK and drinking water. If tired, vomiting or confused, go to the emergency department."])) + "</div>" : "") +
+        '<div class="card" style="text-align:center"><div class="small">' + t(["آخر قراءة", "Latest reading"]) + '</div><div class="ltr" style="font-size:54px;font-weight:800;color:' + (low ? "#E24B4A" : last.v > 180 ? "#BA7517" : "#3B6D11") + '">' + last.v + ' <span style="font-size:18px">mg/dL</span></div>' +
+        '<div class="small">' + esc(lt[last.t] || "") + " · " + ago(last.ts) + "</div>" + (avg ? '<div class="small mt">' + t(["معدل آخر 7 أيام: ", "7-day average: "]) + '<b class="ltr">' + avg + " mg/dL</b> · " + week.length + t([" قراءة", " readings"]) + "</div>" : "") + "</div>" +
+        (log.length > 1 ? '<div class="card mt">' + chart(log.slice(-20)) + "</div>" : "") +
+        '<div class="small center mt">' + t(["يتحدث تلقائياً كل 30 ثانية · آخر تحديث من المريض: ", "Refreshes every 30 s · patient last synced: "]) + ago(d.updated) + "</div>";
+      $("#famTitle").textContent = "👨‍👩‍👧 " + (d.name || t(["قريبك", "Your relative"]));
+      if (urgent && last.ts !== lastAlertTs) { lastAlertTs = last.ts; beep(); notify("GlucoRisk 🚨 " + (d.name || ""), (low ? t(["السكر نازل: ", "Low sugar: "]) : t(["السكر مرتفع جداً: ", "Very high: "])) + last.v + " mg/dL"); }
+    }, function (e) {
+      $("#famBody").innerHTML = '<div class="alert doc">' + (e === "notfound" ? t(["هالرابط موقوف أو غلط. اطلب من قريبك رابط جديد.", "This link was turned off or is wrong. Ask your relative for a new link."]) : errText(e)) + "</div>";
+    });
+  }
+  window.renderFamily = function () {
+    var el = $("#p-family"); if (!el) return;
+    el.innerHTML = '<section class="block"><div class="wrap" style="max-width:700px"><h2 id="famTitle">👨‍👩‍👧 ' + t(["متابعة العائلة", "Family follow"]) + "</h2>" +
+      "<p>" + t(["تشوف هنا قراءات السكر لقريبك أول بأول، ويطلع لك تنبيه بصوت لو نزل تحت 70 أو ارتفع فوق 300. خلّ الصفحة مفتوحة أو ارجع لها من نفس الرابط.", "See your relative's glucose readings as they come in, with a sound alert below 70 or above 300. Keep this page open or come back with the same link."]) + "</p>" +
+      (window.Notification && Notification.permission === "default" ? '<button class="btn ghost sm" id="famNotif">🔔 ' + t(["فعّل التنبيهات", "Turn on notifications"]) + "</button>" : "") +
+      '<div id="famBody" class="mt">' + (ls("gr_follow") ? '<span class="spinner"></span>' : '<div class="alert amber">' + t(["افتح الصفحة من الرابط اللي أرسله لك قريبك.", "Open this page from the link your relative sent you."]) + "</div>") + "</div>" +
+      '<div class="alert amber mt small">' + t(["هذي متابعة للتوعية، مب جهاز طبي. في الطوارئ اتصل 9999.", "This is an awareness tool, not a medical device. In an emergency call 9999."]) + "</div></div></section>";
+    if ($("#famNotif")) $("#famNotif").onclick = function () { Notification.requestPermission().then(function () { $("#famNotif").remove(); }); };
+  };
+  function onHash() {
+    var m = location.hash.match(/^#family=([A-Z0-9]{10})$/);
+    if (m) { ls("gr_follow", m[1]); history.replaceState(null, "", "#family"); window.dispatchEvent(new HashChangeEvent("hashchange")); return; }
+    clearInterval(timer);
+    if (location.hash === "#family") { window.renderFamily(); poll(); timer = setInterval(poll, 30000); }
+  }
+  window.addEventListener("hashchange", function () { setTimeout(onHash, 0); });
+  document.addEventListener("DOMContentLoaded", function () { setTimeout(onHash, 50); });
 })();
 
 ##################################################################
@@ -1718,7 +1861,7 @@ window.MEDS = [
   /* ---------- entrance: Abdulmalik dances, then flies to his corner ---------- */
   function intro(done) {
     var seen = false; try { seen = sessionStorage.getItem("gr_intro") === "1"; sessionStorage.setItem("gr_intro", "1"); } catch (e) {}
-    if (seen || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) { done(0); return; }
+    if (seen || /^#family/.test(location.hash) || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) { done(0); return; }
     var o = document.createElement("div"); o.id = "sIntro";
     o.innerHTML = '<div class="intro-stage"><div class="intro-dancer">' + sprite() + '</div><div class="intro-notes">♪ ♫ ♪</div><h1 class="ltr">GlucoRisk Oman</h1><p>' + (window.STR ? window.STR.intro_hi[L()] : "") + '</p><button class="lang" id="introSkip">' + (window.STR ? window.STR.intro_skip[L()] : "Skip") + "</button></div>";
     document.body.appendChild(o); var main = $("#salem"); if (main) main.style.visibility = "hidden";
@@ -2273,20 +2416,25 @@ plt.tight_layout(); plt.savefig("assets/figures/07_lab_models.png", dpi=130)
 print("saved figure + js/lab_models.js")
 
 ##################################################################
-# FILE: server/gemini_proxy.gs   (27 lines)
+# FILE: server/gemini_proxy.gs   (50 lines)
 ##################################################################
 /**
- * GlucoRisk Oman — Gemini proxy (Google Apps Script). Keeps the API key secret, works 24/7, free.
+ * GlucoRisk Oman — Gemini proxy + family sharing (Google Apps Script). Keeps the API key secret, works 24/7, free.
  * Setup (5 minutes):
  *  1. script.google.com → New project → paste this file.
  *  2. Project Settings (⚙) → Script properties → Add: GEMINI_KEY = your key from aistudio.google.com
  *  3. Deploy → New deployment → type: Web app → Execute as: Me → Who has access: Anyone → Deploy → Authorize.
  *  4. Copy the Web app URL (ends with /exec) and put it in js/config.js as PROXY_URL.
+ * Updating later: Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy (the URL stays the same).
+ *
+ * Family sharing: a patient's glucose readings are stored under a random family code (no names of real accounts,
+ * no login). Anyone with the code can read them, so the code is long and random and the patient can turn it off.
  */
 var ALLOWED = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"];
 function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents);
+    if (req.action) return family(req);
     if (ALLOWED.indexOf(req.model) < 0) return out(400, { error: "model not allowed" });
     var body = JSON.stringify(req.body);
     if (body.length > 4000000) return out(413, { error: "too large" });
@@ -2297,7 +2445,25 @@ function doPost(e) {
     return out(r.getResponseCode(), r.getContentText());
   } catch (err) { return out(500, { error: String(err) }); }
 }
-function doGet() { return out(200, { ok: true, service: "GlucoRisk Gemini proxy" }); }
+
+// ---- family sharing: fam_put (patient's phone) / fam_get (family member's phone) / fam_del (turn off)
+function family(req) {
+  var code = String(req.code || "");
+  if (!/^[A-Z0-9]{10}$/.test(code)) return out(400, { error: "bad code" });
+  var props = PropertiesService.getScriptProperties(), k = "FAM_" + code;
+  if (req.action === "fam_get") { var v = props.getProperty(k); return v ? out(200, v) : out(404, { error: "not found" }); }
+  if (req.action === "fam_del") { props.deleteProperty(k); return out(200, { ok: true }); }
+  if (req.action === "fam_put") {
+    var d = req.data || {}, log = (d.log || []).slice(-60).map(function (r) { return { v: Math.round(+r.v) || 0, t: +r.t || 0, ts: +r.ts || 0 }; });
+    var rec = JSON.stringify({ name: String(d.name || "").slice(0, 40), log: log, updated: Date.now() });
+    if (rec.length > 8500) return out(413, { error: "too large" });
+    props.setProperty(k, rec);
+    return out(200, { ok: true });
+  }
+  return out(400, { error: "bad action" });
+}
+
+function doGet() { return out(200, { ok: true, service: "GlucoRisk Gemini proxy + family" }); }
 function out(status, body) {
   return ContentService.createTextOutput(JSON.stringify({ status: status, body: typeof body === "string" ? body : JSON.stringify(body) }))
     .setMimeType(ContentService.MimeType.JSON);
