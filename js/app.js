@@ -225,9 +225,9 @@
 
   /* ---------------- MEASURE (how sugar is measured) ---------------- */
   var REF = [ // approximate dipstick glucose pad colours (mg/dL in urine)
-    { k: "Negative", lab: "neg", mg: 0, c: [108, 194, 190] }, { k: "Trace", lab: "Trace", mg: 100, c: [141, 190, 140] },
-    { k: "1+", lab: "+", mg: 250, c: [122, 159, 87] }, { k: "2+", lab: "++", mg: 500, c: [138, 123, 62] },
-    { k: "3+", lab: "+++", mg: 1000, c: [122, 90, 46] }, { k: "4+", lab: "++++", mg: 2000, c: [92, 59, 34] }];
+    { k: "Negative", lab: "neg", mg: 0, c: [70, 190, 215] }, { k: "Trace", lab: "Trace", mg: 100, c: [110, 190, 170] },
+    { k: "1+", lab: "+", mg: 250, c: [120, 170, 110] }, { k: "2+", lab: "++", mg: 500, c: [125, 145, 75] },
+    { k: "3+", lab: "+++", mg: 1000, c: [130, 110, 55] }, { k: "4+", lab: "++++", mg: 2000, c: [110, 75, 40] }];
   function rgb(c) { return "rgb(" + c.join(",") + ")"; }
   function refLabel(r) { return r.lab === "neg" ? T("neg") : r.lab; }
   function bloodToLevel(b) { return b < 180 ? 0 : b < 200 ? 1 : b < 250 ? 2 : b < 300 ? 3 : b < 350 ? 4 : 5; }
@@ -276,7 +276,7 @@
     var f = function (t) { return t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; };
     return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
   }
-  function dE(a, b) { a = lab(a); b = lab(b); return Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2)); }
+  function dE(a, b) { a = lab(a); b = lab(b); return Math.sqrt(Math.pow((a[0] - b[0]) * .5, 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2)); }
   function renderStrip() {
     $("#p-strip").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("sr_title") + "</h2><p>" + T("sr_intro") + '</p><div class="card">' +
       '<label class="btn">📷 ' + T("sr_upload") + '<input type="file" accept="image/*" capture="environment" id="sfile" hidden></label>' +
@@ -291,12 +291,13 @@
     cv.onclick = function (e) {
       var r = cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) * cv.width / r.width), y = Math.round((e.clientY - r.top) * cv.height / r.height);
       ctx.drawImage(img, 0, 0, cv.width, cv.height);
-      var d = ctx.getImageData(Math.max(0, x - 5), Math.max(0, y - 5), 11, 11).data, c = [0, 0, 0], n = 0;
-      for (var i = 0; i < d.length; i += 4) { c[0] += d[i]; c[1] += d[i + 1]; c[2] += d[i + 2]; n++; }
-      c = c.map(function (v) { return Math.round(v / n); });
+      var R = Math.max(4, Math.round(cv.width / 90)), d = ctx.getImageData(Math.max(0, x - R), Math.max(0, y - R), 2 * R + 1, 2 * R + 1).data, px = [];
+      for (var i = 0; i < d.length; i += 4) { var mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); px.push([mx ? (mx - mn) / mx : 0, d[i], d[i + 1], d[i + 2]]); }
+      px.sort(function (a, b) { return b[0] - a[0]; });
+      var keep = px.slice(0, Math.max(5, Math.round(px.length * .35))), c = [1, 2, 3].map(function (j) { return Math.round(keep.reduce(function (s2, p2) { return s2 + p2[j]; }, 0) / keep.length); });
       ctx.strokeStyle = "#A32D2D"; ctx.lineWidth = 3; ctx.strokeRect(x - 9, y - 9, 18, 18);
       var ds = REF.map(function (rf, i) { return [i, dE(c, rf.c)]; }).sort(function (a, b) { return a[1] - b[1]; }), best = ds[0];
-      var colorIdx = best[0], unsure = best[1] > 25;
+      var colorIdx = best[0], unsure = best[1] > 20;
       var h = '<div class="card" style="background:var(--bg2)"><b>' + T("sr_color") + '</b><div style="display:flex;align-items:center;gap:10px;margin:6px 0"><i style="width:34px;height:26px;border-radius:5px;display:inline-block;background:' + rgb(c) + '"></i>→ <i style="width:34px;height:26px;border-radius:5px;display:inline-block;background:' + rgb(REF[colorIdx].c) + '"></i> <b class="ltr" style="font-size:20px">' + refLabel(REF[colorIdx]) + '</b></div><div class="small">' + T("sr_est") + ': <span class="ltr">' + (REF[colorIdx].mg ? "~" + REF[colorIdx].mg + " mg/dL" : "0") + "</span> · ΔE <span class=\"ltr\">" + best[1].toFixed(0) + '</span></div></div><div id="sai" class="card mt" style="background:var(--bg2)"><b>' + T("sr_ai") + '</b><div class="small"><span class="spinner"></span> ' + T("sr_ai_load") + '</div></div><div id="sverdict"></div>';
       $("#sres").innerHTML = h;
       var verdict = function (aiIdx, aiProb) {
