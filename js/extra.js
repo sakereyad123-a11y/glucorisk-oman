@@ -19,9 +19,9 @@
     if (!window.GR_AI_ON()) return Promise.reject("nokey");
     function go(i) {
       if (i >= models.length) return Promise.reject("fail:" + last);
-      var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 35000);
-      return window.GR_GEMINI(models[i], { contents: [{ role: "user", parts: [{ text: prompt || PROMPT }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
-          generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 1500 } }, ctl.signal).then(function (r) {
+      var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 45000);
+      return window.GR_GEMINI(models[i], { contents: [{ role: "user", parts: [{ text: prompt || PROMPT }].concat(b64 ? [{ inline_data: { mime_type: "image/jpeg", data: b64 } }] : []) }],
+          generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 8192 } }, ctl.signal).then(function (r) {
         if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) { last = r.status; return go(i + 1); }
         return r.json().then(function (j) {
           var txt = ((j.candidates || [])[0] || {}).content; txt = txt && txt.parts ? txt.parts.map(function (p) { return p.text || ""; }).join("") : "";
@@ -32,6 +32,7 @@
     }
     return go(0);
   }
+  window.GR_VISION = gem; // shared by the medicine checker and the urine-strip reader
   var PILL = { normal: ["g", "طبيعي", "Normal"], borderline: ["a", "حدّي", "Borderline"], high: ["r", "مرتفع", "High"], low: ["a", "منخفض", "Low"], unknown: ["a", "؟", "?"] };
   window.renderLabs = function () {
     var el = $("#p-labs"); if (!el) return;
@@ -44,7 +45,7 @@
     $("#lfile").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return; var img = new Image();
       img.onload = function () {
-        var max = 1600, sc = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+        var max = 1400, sc = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement("canvas");
         cv.width = img.width * sc; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
         var data = cv.toDataURL("image/jpeg", .85); $("#limg").src = data; $("#limg").style.display = "block";
         $("#lres").innerHTML = '<span class="spinner"></span> ' + t(["الذكاء الاصطناعي يقرأ التحليل… قد ياخذ حتى دقيقة", "The AI is reading your report… this can take up to a minute"]);

@@ -351,9 +351,25 @@
     var img = new Image(), cv = $("#scv"), ctx = cv.getContext("2d");
     $("#sfile").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return; var u = URL.createObjectURL(f);
-      img.onload = function () { var w = Math.min(520, img.width), s = w / img.width; cv.width = w; cv.height = img.height * s; ctx.drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block"; $("#sres").innerHTML = '<div class="alert amber">' + T("sr_tap") + "</div>"; };
+      img.onload = function () { var w = Math.min(520, img.width), s = w / img.width; cv.width = w; cv.height = img.height * s; ctx.drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block"; $("#sres").innerHTML = '<div id="sgem"></div><div class="alert amber mt">' + T("sr_tap") + "</div>"; stripAI(); };
       img.src = u;
     };
+
+    var SPROMPT = "This is a photo of a urine test strip (dipstick), possibly next to the colour chart on its bottle. Find the GLUCOSE pad and compare its colour with the glucose row of the chart if visible. " +
+      "Return ONLY JSON: {\"readable\":true|false,\"level\":\"Negative|Trace|1+|2+|3+|4+\",\"mgdl\":number|null,\"confidence\":\"high|medium|low\",\"ar\":\"one short sentence in simple Omani Arabic explaining the result\",\"en\":\"same in English\",\"note\":\"short reason if not readable\"}. " +
+      "Typical glucose pad colours: blue/turquoise = negative, green = trace/1+, olive/brown = 2+ to 4+. If you cannot see a strip clearly, set readable=false. Never diagnose; urine glucose only suggests a blood test.";
+    function stripAI() {
+      var box = $("#sgem"); if (!box) return;
+      if (!(window.GR_VISION && window.GR_AI_ON && window.GR_AI_ON())) return;
+      box.innerHTML = '<div class="card" style="background:var(--bg2)"><b>🤖 Gemini</b><div class="small"><span class="spinner"></span> ' + (L ? "The AI is reading the glucose pad…" : "الذكاء الاصطناعي يقرأ مربع الجلوكوز…") + "</div></div>";
+      var big = document.createElement("canvas"), k = Math.min(1, 1400 / Math.max(img.width, img.height)); big.width = img.width * k; big.height = img.height * k; big.getContext("2d").drawImage(img, 0, 0, big.width, big.height);
+      window.GR_VISION(big.toDataURL("image/jpeg", .85).split(",")[1], SPROMPT).then(function (o) {
+        if (!o.readable) { box.innerHTML = '<div class="alert doc"><b>🤖 Gemini</b>' + (L ? "Couldn't see the strip clearly. Retake the photo in daylight, flat, with the bottle chart next to it, or tap the pad yourself below." : "ما قدرت أشوف الشريط بوضوح. صوّره في ضوء النهار وهو مستوي وجنبه جدول الألوان اللي على العلبة، أو اضغط على المربع بنفسك تحت.") + "</div>"; return; }
+        var neg = /neg/i.test(o.level);
+        box.innerHTML = '<div class="card" style="background:var(--bg2)"><b>🤖 Gemini</b><div style="font-size:22px;font-weight:800" class="ltr">' + esc(o.level) + (o.mgdl ? ' <span class="small">~' + esc(o.mgdl) + " mg/dL</span>" : "") + '</div><div class="small">' + (L ? "Confidence" : "الثقة") + ': <span class="ltr">' + esc(o.confidence || "?") + "</span></div><div>" + esc(L ? o.en : o.ar) + "</div></div>" +
+          '<div class="alert ' + (neg ? "green" : "red") + ' mt">' + T(neg ? "sr_neg" : "sr_pos") + "</div>";
+      }, function (e) { console.warn("Gemini strip:", e); box.innerHTML = ""; });
+    }
     cv.onclick = function (e) {
       var r = cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) * cv.width / r.width), y = Math.round((e.clientY - r.top) * cv.height / r.height);
       ctx.drawImage(img, 0, 0, cv.width, cv.height);
@@ -449,6 +465,44 @@
       glucoseContext(f.e, true) + (f.setid ? '<a class="small" target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=' + encodeURIComponent(f.setid) + '">' + T("md_label") + "</a>" : "") +
       '<div class="alert doc mt"><b>⚕ ' + T("doc_title") + "</b>" + T("md_fda_auto") + '</div><div class="alert amber">' + T("md_safety") + "</div></div>";
   }
+
+  /* ---------------- Gemini: identify any medicine (typed name in Arabic/English, or a photo of the box) ---------------- */
+  function TT(a) { return a[L]; }
+  function aiOn() { return !!(window.GR_VISION && window.GR_AI_ON && window.GR_AI_ON()); }
+  var MED_PROMPT = "You help a diabetes-awareness website in Oman. INPUT. Identify the medicine. " +
+    "Return ONLY JSON: {\"found\":true|false,\"brand\":\"brand name as written\",\"active\":[\"active ingredient generic name in English\"],\"strength\":\"e.g. 500 mg or empty\"," +
+    "\"effect\":\"raise|lower|mask|mixed|none|unknown\",\"ar\":\"2 short sentences in simple Omani Arabic: what the medicine is for and how it can affect blood sugar\",\"en\":\"same in English\"," +
+    "\"tip_ar\":\"one practical safety tip for a person with diabetes, in simple Omani Arabic\",\"tip_en\":\"same in English\"}. " +
+    "effect meaning: raise = can raise blood glucose (e.g. steroids, some decongestants, thiazides); lower = can lower blood glucose / cause hypoglycemia (diabetes medicines, some antibiotics); " +
+    "mask = can hide symptoms of low sugar (beta-blockers); mixed = both; none = no known meaningful effect at normal doses; unknown = not sure. Base it on official drug labels. " +
+    "Never give doses or tell anyone to start or stop a medicine. If it is not a medicine or you cannot read/identify the active ingredient, set found=false.";
+  function aiMedCard(o, how) {
+    var eff = EFF[o.effect] ? o.effect : null, e = eff ? EFF[eff] : ["a", "❔"];
+    return '<div class="card mt"><div class="small">' + (how || "") + '</div><h3><span class="ltr">' + esc(o.brand || (o.active || []).join(", ")) + "</span>" +
+      ((o.active || []).length ? ' <span class="small ltr">(' + esc(o.active.join(" + ")) + (o.strength ? " " + esc(o.strength) : "") + ")</span>" : "") + "</h3>" +
+      '<span class="pill ' + e[0] + '">' + e[1] + " " + (eff ? T("eff_" + eff) : TT(["التأثير على السكر غير مؤكد", "Effect on sugar uncertain"])) + "</span>" +
+      '<p class="mt"><b>' + T("md_why") + "</b> " + esc(L ? o.en : o.ar) + "</p>" + ((L ? o.tip_en : o.tip_ar) ? '<div class="alert amber">💡 ' + esc(L ? o.tip_en : o.tip_ar) + "</div>" : "") +
+      glucoseContext(eff || "mixed", true) + '<div id="aifda"></div><div class="alert doc mt"><b>⚕ ' + T("doc_title") + "</b>" + TT(["هذا الشرح من الذكاء الاصطناعي وقد يخطئ. تأكد من الصيدلاني أو الطبيب، ولا توقف أو تغيّر أي دواء بنفسك.", "This explanation is AI-generated and can be wrong. Confirm with your pharmacist or doctor, and never stop or change a medicine yourself."]) + "</div></div>";
+  }
+  // b64 = photo (or null), q = typed text. onFail = what to do if Gemini is unavailable.
+  function aiMed(b64, q, onFail) {
+    $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + TT(b64 ? ["الذكاء الاصطناعي يقرأ علبة الدواء…", "The AI is reading the medicine box…"] : ["الذكاء الاصطناعي يبحث عن الدواء…", "The AI is looking up the medicine…"]) + "</div>";
+    var input = b64 ? "This is a photo of a medicine box, strip or leaflet. Read the brand name and especially the ACTIVE INGREDIENT printed on it" : "The user typed this medicine name (it may be Arabic, a brand sold in Oman/GCC, or misspelled): \"" + String(q).slice(0, 80) + "\"";
+    window.GR_VISION(b64, MED_PROMPT.replace("INPUT", input)).then(function (o) {
+      var tag = "🤖 Gemini" + (b64 ? TT([" قرأ من الصورة", " read from the photo"]) : "");
+      if (!o || !o.found) { $("#mres").innerHTML = notFound(b64 ? "md_ocrfail" : "md_notfound", b64 ? "md_ocrfail_t" : "md_notfound_t"); return; }
+      var act = (o.active || []).join(" "), local = findMed(act, true) || findMed(o.brand || "", true);
+      if (local) { $("#mres").innerHTML = medCard(local, tag + ': <span class="ltr">' + esc(o.brand || "") + (act ? " (" + esc(act) + ")" : "") + "</span>"); return; }
+      $("#mres").innerHTML = aiMedCard(o, tag);
+      // add the official FDA label quotes under the AI explanation when we can find them
+      var gname = (o.active || [])[0] || o.brand;
+      if (gname) fdaLookup(gname).then(function (f) {
+        if (!f || !$("#aifda")) return;
+        $("#aifda").innerHTML = '<div class="small mt"><b>' + T("md_fda_src") + "</b></div>" + f.ex.map(function (x) { return '<blockquote class="ltr small" style="text-align:left;border-left:3px solid var(--red-200);margin:8px 0;padding:4px 10px;color:var(--ink)">“' + esc(x) + "”</blockquote>"; }).join("") +
+          (f.setid ? '<a class="small" target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=' + encodeURIComponent(f.setid) + '">' + T("md_label") + "</a>" : "");
+      }, function () {});
+    }, function (err) { console.warn("Gemini meds:", err); onFail(); });
+  }
   function searchFDA(q, how) {
     var arabic = /[\u0600-\u06ff]/.test(q);
     if (arabic) { $("#mres").innerHTML = notFound("md_notfound", "md_notfound_t", '<div class="small mt">' + T("md_ar_hint") + "</div>"); return; }
@@ -469,15 +523,14 @@
         '<div style="flex:1;min-width:220px"><b>📸 ' + T("md_tip_t") + '</b>' + T("md_tip") + '<div class="small" style="margin-top:4px">' + T("md_tip_ex") + "</div></div></div>" +
       '<div class="mt small">' + T("md_list") + ": " + chips.map(function (c) { return '<button class="lang chip" style="margin:3px;font-weight:500">' + c + "</button>"; }).join("") + "</div>" +
       '<canvas id="mcv" style="display:none;max-width:280px;border-radius:12px;margin-top:12px"></canvas><div id="mres"></div></div></div></section>';
-    var go = function () { var q = $("#mq").value.trim(), m = findMed(q); if (m) $("#mres").innerHTML = medCard(m); else if (q) searchFDA(q); else $("#mres").innerHTML = ""; };
+    var go = function () { var q = $("#mq").value.trim(), m = findMed(q); if (m) $("#mres").innerHTML = medCard(m); else if (q && aiOn()) aiMed(null, q, function () { searchFDA(q); }); else if (q) searchFDA(q); else $("#mres").innerHTML = ""; };
     $("#mgo").onclick = go; $("#mq").onkeydown = function (e) { if (e.key === "Enter") go(); };
     $$(".chip").forEach(function (b) { b.onclick = function () { $("#mq").value = b.textContent; go(); }; });
     $("#mfile").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return; var img = new Image(), cv = $("#mcv");
       img.onload = function () {
         var w = Math.min(640, img.width), s = w / img.width; cv.width = w; cv.height = img.height * s; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block";
-        $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + T("sr_ai_load") + "</div>";
-        tmModel("meds").then(function (m) {
+        var offline = function () { $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + T("sr_ai_load") + "</div>"; tmModel("meds").then(function (m) {
           if (!m) return null;
           return tmPredict(m, cv).then(function (top) {
             if (top.className === "Other") return { html: notFound("md_other", "md_ocrfail_t") };
@@ -486,7 +539,9 @@
             if (top.probability < .75) return { html: notFound("md_tm_low", "md_ocrfail_t", '<div class="small">' + esc(top.className) + ' — <span class="ltr">' + pc + "%</span></div>") };
             return { html: medCard(med, "🤖 " + T("md_tm") + ' (<span class="ltr">' + pc + "%</span>)") };
           });
-        }).then(function (res) { if (res) { $("#mres").innerHTML = res.html; return; } runOCR(cv); });
+        }).then(function (res) { if (res) { $("#mres").innerHTML = res.html; return; } runOCR(cv); }); };
+        if (aiOn()) { var big = document.createElement("canvas"), k = Math.min(1, 1400 / Math.max(img.width, img.height)); big.width = img.width * k; big.height = img.height * k; big.getContext("2d").drawImage(img, 0, 0, big.width, big.height);
+          aiMed(big.toDataURL("image/jpeg", .85).split(",")[1], null, offline); } else offline();
       };
       img.src = URL.createObjectURL(f);
     };
