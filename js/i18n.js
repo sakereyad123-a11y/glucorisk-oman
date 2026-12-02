@@ -177,6 +177,9 @@ window.STR = {
   fda_raise:["النشرة تذكر ارتفاع السكر","The label mentions high blood sugar"], fda_lower:["النشرة تذكر هبوط السكر","The label mentions low blood sugar"],
   fda_mixed:["النشرة تذكر ارتفاع أو هبوط السكر","The label mentions high or low blood sugar"], fda_mask:["النشرة تذكر إخفاء أعراض الهبوط","The label mentions hiding low-sugar signs"],
   cx_fda_lower:["النشرة تذكر هبوط السكر كعرض جانبي محتمل، وهذا لا يعني أن الدواء علاج لارتفاع السكر. راقب قراءاتك أثناء استخدامه.","The label lists low blood sugar as a possible side effect; that doesn't make it a treatment for high sugar. Watch your readings while using it."],
+  md_tip_t:["مهم جداً عند التصوير: خلِّ اسم المادة الفعالة واضحاً","Most important when photographing: make the active ingredient clear"],
+  md_tip:["الموقع يتعرف على الدواء من اسم المادة الفعالة (مثل Paracetamol أو Metformin) المكتوب على العلبة، لأن هذا الاسم هو المستخدم في قاعدتنا وفي نشرات FDA. الاسم التجاري يختلف من بلد لبلد، أما المادة الفعالة فواحدة. صوّر الجهة المكتوب عليها المادة الفعالة، في إضاءة جيدة وبدون انعكاس.","The site identifies a medicine by its active ingredient (such as Paracetamol or Metformin) printed on the box, because that name is used in our database and in FDA labels. Brand names differ between countries; the active ingredient doesn't. Photograph the side showing it, in good light, without glare."],
+  md_tip_ex:["مثال توضيحي: المادة الفعالة داخل الدائرة","Example: the active ingredient is circled"],
   md_why:["لماذا؟","Why?"], md_src:["المصدر","Source"], md_list:["أمثلة من القاعدة","Examples in the database"],
 
   // log
