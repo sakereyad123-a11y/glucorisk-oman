@@ -341,14 +341,48 @@
       m.src.map(function (s) { var x = window.MED_SRC[s]; return x[1].charAt(0) === "#" ? esc(x[0]) : '<a href="' + x[1] + '" target="_blank" rel="noopener">' + esc(x[0]) + "</a>"; }).join(" · ") + '</div><div class="alert amber mt">' + T("md_safety") + "</div></div>";
   }
   function notFound(title, txt, extraHtml) { return '<div class="alert doc mt"><b>⚕ ' + T(title) + "</b>" + T(txt) + (extraHtml || "") + "</div>"; }
+
+  /* ---------------- openFDA live label search (250K+ official labels) ---------------- */
+  var FDA_FIELDS = ["boxed_warning", "warnings_and_cautions", "warnings", "precautions", "adverse_reactions", "drug_interactions", "do_not_use", "ask_doctor", "stop_use"];
+  var RX = { mask: /mask\w*[^.]{0,60}hypoglyc|hypoglyc[^.]{0,60}mask/i, hypo: /hypoglyc|low blood (sugar|glucose)|decrease\w* (in )?blood (glucose|sugar)/i,
+    hyper: /hyperglyc|increase\w* (in )?blood (glucose|sugar)|elevat\w* (blood )?glucose|loss of glyc\w* control|new.onset diabetes|worsen\w* (of )?(glyc|diabet)/i };
+  function fdaLookup(q) {
+    q = String(q).trim().replace(/["\\]/g, ""); if (!/^[a-z0-9 \-]{3,40}$/i.test(q)) return Promise.resolve(null);
+    var search = 'openfda.brand_name:"' + q + '" openfda.generic_name:"' + q + '"';
+    return fetch("https://api.fda.gov/drug/label.json?search=" + encodeURIComponent(search) + "&limit=1").then(function (r) {
+      if (r.status === 404) return null; if (!r.ok) throw new Error("fda"); return r.json();
+    }).then(function (j) {
+      if (!j || !j.results || !j.results.length) return null;
+      var d = j.results[0], o = d.openfda || {}, text = FDA_FIELDS.map(function (f) { return (d[f] || []).join(" "); }).join(" ");
+      var sents = text.split(/(?<=[.;])\s+/), hits = { mask: [], hypo: [], hyper: [] };
+      sents.forEach(function (x) { if (RX.mask.test(x)) { if (hits.mask.length < 3) hits.mask.push(x.trim()); return; } ["hypo", "hyper"].forEach(function (k) { if (RX[k].test(x) && hits[k].length < 3) hits[k].push(x.trim()); }); });
+      var e = hits.hypo.length && hits.hyper.length ? "mixed" : hits.hyper.length ? "raise" : hits.hypo.length ? "lower" : hits.mask.length ? "mask" : "nolabel";
+      var ex = (e === "lower" ? hits.hypo : e === "raise" ? hits.hyper : e === "mask" ? hits.mask : hits.hyper.concat(hits.hypo)).filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 2).map(function (x) { return x.length > 260 ? x.slice(0, 257) + "…" : x; });
+      return { brand: (o.brand_name || [q])[0], generic: (o.generic_name || [""])[0], setid: d.set_id, e: e, ex: ex };
+    });
+  }
+  function fdaCard(f, how) {
+    var e = f.e === "nolabel" ? ["g", "📄"] : EFF[f.e];
+    return '<div class="card mt"><div class="small">' + (how || "") + " " + T("md_fda_src") + '</div><h3 class="ltr" style="text-align:start">' + esc(f.brand) + (f.generic ? ' <span class="small">(' + esc(f.generic) + ")</span>" : "") + '</h3><span class="pill ' + e[0] + '">' + e[1] + " " + T("eff_" + f.e) + "</span>" +
+      (f.ex.length ? f.ex.map(function (x) { return '<blockquote class="ltr small" style="text-align:left;border-left:3px solid var(--red-200);margin:10px 0;padding:4px 10px;color:var(--ink)">“' + esc(x) + "”</blockquote>"; }).join("") : '<p class="small">' + T("md_fda_none") + "</p>") +
+      (f.setid ? '<a class="small" target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=' + encodeURIComponent(f.setid) + '">' + T("md_label") + "</a>" : "") +
+      '<div class="alert doc mt"><b>⚕ ' + T("doc_title") + "</b>" + T("md_fda_auto") + '</div><div class="alert amber">' + T("md_safety") + "</div></div>";
+  }
+  function searchFDA(q, how) {
+    var arabic = /[\u0600-\u06ff]/.test(q);
+    if (arabic) { $("#mres").innerHTML = notFound("md_notfound", "md_notfound_t", '<div class="small mt">' + T("md_ar_hint") + "</div>"); return; }
+    $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + T("md_fda_load") + "</div>";
+    fdaLookup(q).then(function (f) { $("#mres").innerHTML = f ? fdaCard(f, how) : notFound("md_notfound", "md_notfound_t"); },
+      function () { $("#mres").innerHTML = notFound("md_notfound", "md_notfound_t", '<div class="small mt">' + T("md_fda_fail") + "</div>"); });
+  }
   function renderMeds() {
     var chips = ["Panadol", "BBC", "Prednisolone", "Actifed", "Amaryl", "Inderal", "Glucophage", "Ventolin", "Lipitor", "Brufen"];
-    $("#p-meds").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("md_title") + "</h2><p>" + T("md_intro") + '</p><div class="alert amber">' + T("md_safety") + '</div><div class="card">' +
+    $("#p-meds").innerHTML = '<section class="block"><div class="wrap" style="max-width:900px"><h2>' + T("md_title") + "</h2><p>" + T("md_intro") + '</p><p class="small">' + T("md_count") + '</p><div class="alert amber">' + T("md_safety") + '</div><div class="card">' +
       '<div class="row" style="align-items:flex-end"><div class="q" style="flex:2"><label class="t">' + T("md_type") + '</label><input type="text" id="mq" style="max-width:none" placeholder="Panadol, بنادول…"></div><div class="q" style="flex:0"><button class="btn" id="mgo">' + T("md_search") + "</button></div></div>" +
       '<label class="btn ghost">📷 ' + T("md_photo") + '<input type="file" accept="image/*" capture="environment" id="mfile" hidden></label>' +
       '<div class="mt small">' + T("md_list") + ": " + chips.map(function (c) { return '<button class="lang chip" style="margin:3px;font-weight:500">' + c + "</button>"; }).join("") + "</div>" +
       '<canvas id="mcv" style="display:none;max-width:280px;border-radius:12px;margin-top:12px"></canvas><div id="mres"></div></div></div></section>';
-    var go = function () { var q = $("#mq").value, m = findMed(q); $("#mres").innerHTML = m ? medCard(m) : (q.trim() ? notFound("md_notfound", "md_notfound_t") : ""); };
+    var go = function () { var q = $("#mq").value.trim(), m = findMed(q); if (m) $("#mres").innerHTML = medCard(m); else if (q) searchFDA(q); else $("#mres").innerHTML = ""; };
     $("#mgo").onclick = go; $("#mq").onkeydown = function (e) { if (e.key === "Enter") go(); };
     $$(".chip").forEach(function (b) { b.onclick = function () { $("#mq").value = b.textContent; go(); }; });
     $("#mfile").onchange = function (e) {
@@ -379,7 +413,13 @@
       txt.split(" ").forEach(function (w) { if (!m && w.length >= 4) m = findMed(w, true); });
       if (!m && txt) m = findMed(txt, true);
       var shown = '<div class="small mt">' + T("md_read") + ' <span class="ltr">' + esc(txt.slice(0, 120) || "—") + "</span></div>";
-      $("#mres").innerHTML = shown + (m ? medCard(m, "🔤 OCR") : notFound("md_ocrfail", "md_ocrfail_t"));
+      if (m) { $("#mres").innerHTML = shown + medCard(m, "🔤 OCR"); return; }
+      var words = txt.split(" ").filter(function (w) { return /^[a-z]{5,}$/i.test(w); }).sort(function (a, b) { return b.length - a.length; }).slice(0, 4);
+      (function tryNext(i) {
+        if (i >= words.length) { $("#mres").innerHTML = shown + notFound("md_ocrfail", "md_ocrfail_t"); return; }
+        $("#mres").innerHTML = shown + '<div class="mt"><span class="spinner"></span> ' + T("md_fda_load") + "</div>";
+        fdaLookup(words[i]).then(function (f) { if (f) $("#mres").innerHTML = shown + fdaCard(f, "🔤 OCR ·"); else tryNext(i + 1); }, function () { $("#mres").innerHTML = shown + notFound("md_ocrfail", "md_fda_fail"); });
+      })(0);
     }, function () { $("#mres").innerHTML = notFound("md_ocrfail", "md_offline"); });
   }
 
@@ -437,7 +477,7 @@
     var figs = [["01_data_exploration", "EDA"], ["02_training_curves", "Loss / AUC per epoch"], ["03_roc_curves", "ROC"], ["04_confusion_matrix", "Confusion matrix"], ["05_feature_importance", "Feature importance"]];
     var gen = [["IDF Diabetes Atlas, 11th ed. — Oman", "https://diabetesatlas.org/data-by-location/country/oman/"], ["CDC Diabetes Health Indicators — UCI ML Repository #891", "https://archive.ics.uci.edu/dataset/891"],
       ["Xie Z. et al. 2019 — Building risk prediction models for type 2 diabetes using machine learning (BRFSS), PMC6795062", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6795062/"], ["ADA Standards of Care in Diabetes — 2026, Section 2 (PMC12690183)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690183/"],
-      ["ADA — Hypoglycemia (low blood glucose) and the 15-15 rule", "https://diabetes.org/living-with-diabetes/hypoglycemia-low-blood-glucose"], ["Google Teachable Machine", "https://teachablemachine.withgoogle.com/"], ["Tesseract.js OCR", "https://tesseract.projectnaptha.com/"]];
+      ["ADA — Hypoglycemia (low blood glucose) and the 15-15 rule", "https://diabetes.org/living-with-diabetes/hypoglycemia-low-blood-glucose"], ["Google Teachable Machine", "https://teachablemachine.withgoogle.com/"], ["Tesseract.js OCR", "https://tesseract.projectnaptha.com/"], ["openFDA — Drug labeling API (U.S. Food and Drug Administration)", "https://open.fda.gov/apis/drug/label/"], ["DailyMed — official drug labels (U.S. National Library of Medicine)", "https://dailymed.nlm.nih.gov/"]];
     var meds = Object.keys(window.MED_SRC).filter(function (k) { return k !== "none"; }).map(function (k) { return window.MED_SRC[k]; });
     $("#p-about").innerHTML = '<section class="block"><div class="wrap" style="max-width:960px"><h2>' + T("ab_title") + "</h2>" +
       '<div class="grid2"><div class="card reveal"><h3>' + T("ab_data") + "</h3><p>" + T("ab_data_t") + '</p></div><div class="card reveal"><h3>' + T("ab_net") + '</h3><p>' + T("ab_net_t") + '</p><div class="eq">14 → 32 (ReLU) → Dropout 0.2 → 16 (ReLU) → 1 (Sigmoid)</div><p class="small ltr">' + M.epochs_run + " epochs · " + M.train_seconds + "s · " + fmt(M.n_train) + " train / " + fmt(M.n_val) + " val / " + fmt(M.n_test) + " test</p></div></div>" +
