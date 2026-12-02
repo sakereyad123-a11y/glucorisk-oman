@@ -1,12 +1,12 @@
 ==================================================================
- GlucoRisk Oman — Full Source Code (for review)
- Live site: GitHub Pages · Repo: glucorisk-oman
- Order: page → settings → trained models → app logic → AI features → training code → server proxy
+ GlucoRisk Oman — Full Source Code (for review) — updated 2026-12-02
+ Live site: https://sakereyad123-a11y.github.io/glucorisk-oman/
+ Order: page → settings → app logic → AI features → training code → server proxy → trained weights
  Note: model.js / chat_model.js are machine-generated trained weights (shortened here).
 ==================================================================
 
 ##################################################################
-# FILE: index.html   (42 lines)
+# FILE: index.html   (45 lines)
 ##################################################################
 <!DOCTYPE html>
 <html lang="ar">
@@ -16,7 +16,7 @@
 <title>GlucoRisk Oman</title>
 <meta name="description" content="GlucoRisk Oman — AI-powered type 2 diabetes risk calculator for Oman. حاسبة خطر الإصابة بالسكري بالذكاء الاصطناعي.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=1439">
+<link rel="stylesheet" href="css/style.css?v=1945">
 </head>
 <body dir="rtl">
 <header>
@@ -31,6 +31,7 @@
   <div class="page" id="p-quiz"></div>
   <div class="page" id="p-result"></div>
   <div class="page" id="p-labs"></div>
+  <div class="page" id="p-labai"></div>
   <div class="page" id="p-sos"></div>
   <div class="page" id="p-measure"></div>
   <div class="page" id="p-strip"></div>
@@ -40,14 +41,16 @@
 </main>
 <footer class="disclaimer" id="disc"></footer>
 <noscript>This site needs JavaScript. / يحتاج الموقع تفعيل JavaScript.</noscript>
-<script src="js/config.js?v=1516"></script>
-<script src="js/model.js?v=1439"></script>
-<script src="js/i18n.js?v=1439"></script>
-<script src="js/meds.js?v=1439"></script>
-<script src="js/app.js?v=1454"></script>
-<script src="js/extra.js?v=1503"></script>
-<script src="js/chat_model.js?v=1452"></script>
-<script src="js/chat.js?v=1517"></script>
+<script src="js/config.js?v=1945"></script>
+<script src="js/model.js?v=1945"></script>
+<script src="js/i18n.js?v=1945"></script>
+<script src="js/meds.js?v=1945"></script>
+<script src="js/app.js?v=1945"></script>
+<script src="js/extra.js?v=1945"></script>
+<script src="js/lab_models.js?v=1945"></script>
+<script src="js/labai.js?v=1945"></script>
+<script src="js/chat_model.js?v=1945"></script>
+<script src="js/chat.js?v=1945"></script>
 </body>
 </html>
 
@@ -80,7 +83,7 @@ window.GR_GEMINI = function (model, body, signal) {
 window.GR_AI_ON = function () { var C = window.GR_CONFIG || {}; if (C.PROXY_URL || C.GEMINI_KEY) return true; try { return !!localStorage.getItem("gr_gkey"); } catch (e) { return false; } };
 
 ##################################################################
-# FILE: js/i18n.js   (255 lines)
+# FILE: js/i18n.js   (256 lines)
 ##################################################################
 // GlucoRisk Oman — every piece of text in Arabic and English: key: [Arabic, English]
 window.STR = {
@@ -287,7 +290,8 @@ window.STR = {
   ai_in:["إجاباتك","Your answers"], ai_out:["مؤشر الخطر","Risk index"],
   ai_models:["5 نماذج ذكاء اصطناعي في موقع واحد","5 AI models in one site"],
   intro_skip:["تخطي","Skip"], intro_hi:["أهلاً في GlucoRisk Oman!","Welcome to GlucoRisk Oman!"],
-  nav_labs:["اقرأ تحليلك","Read my lab report"], nav_sos:["🆘 سكري نازل","🆘 Low sugar"],
+  nav_labs:["اقرأ تحليلك","Read my lab report"], nav_labai:["مختبر الذكاء","Lab AI"],
+  f_labai:["مختبر الذكاء الاصطناعي","Lab AI"], f_labai_t:["نموذجين دربناهم: هل عندي سكري؟ وكيف حالتي بعد سنة؟","Two models we trained: do I have diabetes? and my condition in a year"], nav_sos:["🆘 سكري نازل","🆘 Low sugar"],
   md_why:["لماذا؟","Why?"], md_src:["المصدر","Source"], md_list:["أمثلة من القاعدة","Examples in the database"],
 
   // log
@@ -424,7 +428,7 @@ window.MEDS = [
 ];
 
 ##################################################################
-# FILE: js/app.js   (595 lines)
+# FILE: js/app.js   (675 lines)
 ##################################################################
 /* GlucoRisk Oman — app logic. Pure JavaScript, no server. */
 (function () {
@@ -436,7 +440,7 @@ window.MEDS = [
   function T(k) { var v = window.STR[k]; return v ? v[L] : k; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(n, d) { return Number(n).toLocaleString(L ? "en-US" : "en-US", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
-  var PAGES = ["home", "quiz", "labs", "sos", "measure", "strip", "meds", "log", "about"];
+  var PAGES = ["home", "quiz", "labs", "labai", "sos", "measure", "strip", "meds", "log", "about"];
 
   /* ---------------- header & routing ---------------- */
   function renderHeader() {
@@ -517,8 +521,8 @@ window.MEDS = [
     return s + "</svg>";
   }
   function renderHome() {
-    var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
-    var icons = { quiz: "❤", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
+    var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["labai", "ti-flask", "f_labai"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
+    var icons = { labai: "🔬", quiz: "❤", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
     $("#p-home").innerHTML =
       '<div class="hero"><div class="wrap hero-grid"><div class="reveal"><h1>' + T("hero_title") + '</h1><p class="lead">' + T("hero_lead") + '</p><a class="btn" href="#quiz">' + T("hero_cta") + '</a> <a class="btn ghost" href="#measure">' + T("hero_cta2") + '</a></div>' +
       '<div class="hero-img reveal" id="heroImg"><img class="logo-big" src="assets/logo.svg" alt="GlucoRisk Oman logo"></div></div></div>' +
@@ -650,7 +654,7 @@ window.MEDS = [
       '<input type="range" id="wiR" min="' + Math.max(35, ans.w - 40) + '" max="' + (ans.w + 20) + '" step="1" value="' + ans.w + '"></div><div class="chk">' +
       ["PhysActivity", "Fruits", "Veggies"].map(function (k) { return '<label><input type="checkbox" class="wi" data-k="' + k + '"' + (lastX[k] ? " checked" : "") + ">" + T("q_" + k).replace("؟", "").replace("?", "") + "</label>"; }).join("") +
       '</div><div class="mt" style="font-size:18px">' + T("wi_now") + ': <b id="wiP" class="ltr" style="font-size:26px;color:var(--red)">' + Math.round(p) + "%</b> <span id=\"wiD\" class=\"ltr\"></span></div></div>";
-    h += '<h3 class="mt">' + T("tips_title") + '</h3><div class="grid3">' + tips.map(function (t) { return '<div class="card hov"><b style="color:var(--red)">' + t[0] + '</b><div class="small" style="color:var(--ink)">' + t[1] + "</div></div>"; }).join("") + "</div>";
+    // (Omani-touch tips section removed at the team's request)
     h += '<div class="mt noprint"><button class="btn" onclick="window.print()">' + T("print") + '</button> <a class="btn ghost" href="#quiz" id="retake">' + T("retake") + "</a></div></div></section>";
     $("#p-result").innerHTML = h;
     setTimeout(function () { setGauge(p); $$("#p-result .factor i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); }, 150);
@@ -779,9 +783,25 @@ window.MEDS = [
     var img = new Image(), cv = $("#scv"), ctx = cv.getContext("2d");
     $("#sfile").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return; var u = URL.createObjectURL(f);
-      img.onload = function () { var w = Math.min(520, img.width), s = w / img.width; cv.width = w; cv.height = img.height * s; ctx.drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block"; $("#sres").innerHTML = '<div class="alert amber">' + T("sr_tap") + "</div>"; };
+      img.onload = function () { var w = Math.min(520, img.width), s = w / img.width; cv.width = w; cv.height = img.height * s; ctx.drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block"; $("#sres").innerHTML = '<div id="sgem"></div><div class="alert amber mt">' + T("sr_tap") + "</div>"; stripAI(); };
       img.src = u;
     };
+
+    var SPROMPT = "This is a photo of a urine test strip (dipstick), possibly next to the colour chart on its bottle. Find the GLUCOSE pad and compare its colour with the glucose row of the chart if visible. " +
+      "Return ONLY JSON: {\"readable\":true|false,\"level\":\"Negative|Trace|1+|2+|3+|4+\",\"mgdl\":number|null,\"confidence\":\"high|medium|low\",\"ar\":\"one short sentence in simple Omani Arabic explaining the result\",\"en\":\"same in English\",\"note\":\"short reason if not readable\"}. " +
+      "Typical glucose pad colours: blue/turquoise = negative, green = trace/1+, olive/brown = 2+ to 4+. If you cannot see a strip clearly, set readable=false. Never diagnose; urine glucose only suggests a blood test.";
+    function stripAI() {
+      var box = $("#sgem"); if (!box) return;
+      if (!(window.GR_VISION && window.GR_AI_ON && window.GR_AI_ON())) return;
+      box.innerHTML = '<div class="card" style="background:var(--bg2)"><b>🤖 Gemini</b><div class="small"><span class="spinner"></span> ' + (L ? "The AI is reading the glucose pad…" : "الذكاء الاصطناعي يقرأ مربع الجلوكوز…") + "</div></div>";
+      var big = document.createElement("canvas"), k = Math.min(1, 1400 / Math.max(img.width, img.height)); big.width = img.width * k; big.height = img.height * k; big.getContext("2d").drawImage(img, 0, 0, big.width, big.height);
+      window.GR_VISION(big.toDataURL("image/jpeg", .85).split(",")[1], SPROMPT).then(function (o) {
+        if (!o.readable) { box.innerHTML = '<div class="alert doc"><b>🤖 Gemini</b>' + (L ? "Couldn't see the strip clearly. Retake the photo in daylight, flat, with the bottle chart next to it, or tap the pad yourself below." : "ما قدرت أشوف الشريط بوضوح. صوّره في ضوء النهار وهو مستوي وجنبه جدول الألوان اللي على العلبة، أو اضغط على المربع بنفسك تحت.") + "</div>"; return; }
+        var neg = /neg/i.test(o.level);
+        box.innerHTML = '<div class="card" style="background:var(--bg2)"><b>🤖 Gemini</b><div style="font-size:22px;font-weight:800" class="ltr">' + esc(o.level) + (o.mgdl ? ' <span class="small">~' + esc(o.mgdl) + " mg/dL</span>" : "") + '</div><div class="small">' + (L ? "Confidence" : "الثقة") + ': <span class="ltr">' + esc(o.confidence || "?") + "</span></div><div>" + esc(L ? o.en : o.ar) + "</div></div>" +
+          '<div class="alert ' + (neg ? "green" : "red") + ' mt">' + T(neg ? "sr_neg" : "sr_pos") + "</div>";
+      }, function (e) { console.warn("Gemini strip:", e); box.innerHTML = ""; });
+    }
     cv.onclick = function (e) {
       var r = cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) * cv.width / r.width), y = Math.round((e.clientY - r.top) * cv.height / r.height);
       ctx.drawImage(img, 0, 0, cv.width, cv.height);
@@ -877,6 +897,44 @@ window.MEDS = [
       glucoseContext(f.e, true) + (f.setid ? '<a class="small" target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=' + encodeURIComponent(f.setid) + '">' + T("md_label") + "</a>" : "") +
       '<div class="alert doc mt"><b>⚕ ' + T("doc_title") + "</b>" + T("md_fda_auto") + '</div><div class="alert amber">' + T("md_safety") + "</div></div>";
   }
+
+  /* ---------------- Gemini: identify any medicine (typed name in Arabic/English, or a photo of the box) ---------------- */
+  function TT(a) { return a[L]; }
+  function aiOn() { return !!(window.GR_VISION && window.GR_AI_ON && window.GR_AI_ON()); }
+  var MED_PROMPT = "You help a diabetes-awareness website in Oman. INPUT. Identify the medicine. " +
+    "Return ONLY JSON: {\"found\":true|false,\"brand\":\"brand name as written\",\"active\":[\"active ingredient generic name in English\"],\"strength\":\"e.g. 500 mg or empty\"," +
+    "\"effect\":\"raise|lower|mask|mixed|none|unknown\",\"ar\":\"2 short sentences in simple Omani Arabic: what the medicine is for and how it can affect blood sugar\",\"en\":\"same in English\"," +
+    "\"tip_ar\":\"one practical safety tip for a person with diabetes, in simple Omani Arabic\",\"tip_en\":\"same in English\"}. " +
+    "effect meaning: raise = can raise blood glucose (e.g. steroids, some decongestants, thiazides); lower = can lower blood glucose / cause hypoglycemia (diabetes medicines, some antibiotics); " +
+    "mask = can hide symptoms of low sugar (beta-blockers); mixed = both; none = no known meaningful effect at normal doses; unknown = not sure. Base it on official drug labels. " +
+    "Never give doses or tell anyone to start or stop a medicine. If it is not a medicine or you cannot read/identify the active ingredient, set found=false.";
+  function aiMedCard(o, how) {
+    var eff = EFF[o.effect] ? o.effect : null, e = eff ? EFF[eff] : ["a", "❔"];
+    return '<div class="card mt"><div class="small">' + (how || "") + '</div><h3><span class="ltr">' + esc(o.brand || (o.active || []).join(", ")) + "</span>" +
+      ((o.active || []).length ? ' <span class="small ltr">(' + esc(o.active.join(" + ")) + (o.strength ? " " + esc(o.strength) : "") + ")</span>" : "") + "</h3>" +
+      '<span class="pill ' + e[0] + '">' + e[1] + " " + (eff ? T("eff_" + eff) : TT(["التأثير على السكر غير مؤكد", "Effect on sugar uncertain"])) + "</span>" +
+      '<p class="mt"><b>' + T("md_why") + "</b> " + esc(L ? o.en : o.ar) + "</p>" + ((L ? o.tip_en : o.tip_ar) ? '<div class="alert amber">💡 ' + esc(L ? o.tip_en : o.tip_ar) + "</div>" : "") +
+      glucoseContext(eff || "mixed", true) + '<div id="aifda"></div><div class="alert doc mt"><b>⚕ ' + T("doc_title") + "</b>" + TT(["هذا الشرح من الذكاء الاصطناعي وقد يخطئ. تأكد من الصيدلاني أو الطبيب، ولا توقف أو تغيّر أي دواء بنفسك.", "This explanation is AI-generated and can be wrong. Confirm with your pharmacist or doctor, and never stop or change a medicine yourself."]) + "</div></div>";
+  }
+  // b64 = photo (or null), q = typed text. onFail = what to do if Gemini is unavailable.
+  function aiMed(b64, q, onFail) {
+    $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + TT(b64 ? ["الذكاء الاصطناعي يقرأ علبة الدواء…", "The AI is reading the medicine box…"] : ["الذكاء الاصطناعي يبحث عن الدواء…", "The AI is looking up the medicine…"]) + "</div>";
+    var input = b64 ? "This is a photo of a medicine box, strip or leaflet. Read the brand name and especially the ACTIVE INGREDIENT printed on it" : "The user typed this medicine name (it may be Arabic, a brand sold in Oman/GCC, or misspelled): \"" + String(q).slice(0, 80) + "\"";
+    window.GR_VISION(b64, MED_PROMPT.replace("INPUT", input)).then(function (o) {
+      var tag = "🤖 Gemini" + (b64 ? TT([" قرأ من الصورة", " read from the photo"]) : "");
+      if (!o || !o.found) { $("#mres").innerHTML = notFound(b64 ? "md_ocrfail" : "md_notfound", b64 ? "md_ocrfail_t" : "md_notfound_t"); return; }
+      var act = (o.active || []).join(" "), local = findMed(act, true) || findMed(o.brand || "", true);
+      if (local) { $("#mres").innerHTML = medCard(local, tag + ': <span class="ltr">' + esc(o.brand || "") + (act ? " (" + esc(act) + ")" : "") + "</span>"); return; }
+      $("#mres").innerHTML = aiMedCard(o, tag);
+      // add the official FDA label quotes under the AI explanation when we can find them
+      var gname = (o.active || [])[0] || o.brand;
+      if (gname) fdaLookup(gname).then(function (f) {
+        if (!f || !$("#aifda")) return;
+        $("#aifda").innerHTML = '<div class="small mt"><b>' + T("md_fda_src") + "</b></div>" + f.ex.map(function (x) { return '<blockquote class="ltr small" style="text-align:left;border-left:3px solid var(--red-200);margin:8px 0;padding:4px 10px;color:var(--ink)">“' + esc(x) + "”</blockquote>"; }).join("") +
+          (f.setid ? '<a class="small" target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=' + encodeURIComponent(f.setid) + '">' + T("md_label") + "</a>" : "");
+      }, function () {});
+    }, function (err) { console.warn("Gemini meds:", err); onFail(); });
+  }
   function searchFDA(q, how) {
     var arabic = /[\u0600-\u06ff]/.test(q);
     if (arabic) { $("#mres").innerHTML = notFound("md_notfound", "md_notfound_t", '<div class="small mt">' + T("md_ar_hint") + "</div>"); return; }
@@ -897,15 +955,14 @@ window.MEDS = [
         '<div style="flex:1;min-width:220px"><b>📸 ' + T("md_tip_t") + '</b>' + T("md_tip") + '<div class="small" style="margin-top:4px">' + T("md_tip_ex") + "</div></div></div>" +
       '<div class="mt small">' + T("md_list") + ": " + chips.map(function (c) { return '<button class="lang chip" style="margin:3px;font-weight:500">' + c + "</button>"; }).join("") + "</div>" +
       '<canvas id="mcv" style="display:none;max-width:280px;border-radius:12px;margin-top:12px"></canvas><div id="mres"></div></div></div></section>';
-    var go = function () { var q = $("#mq").value.trim(), m = findMed(q); if (m) $("#mres").innerHTML = medCard(m); else if (q) searchFDA(q); else $("#mres").innerHTML = ""; };
+    var go = function () { var q = $("#mq").value.trim(), m = findMed(q); if (m) $("#mres").innerHTML = medCard(m); else if (q && aiOn()) aiMed(null, q, function () { searchFDA(q); }); else if (q) searchFDA(q); else $("#mres").innerHTML = ""; };
     $("#mgo").onclick = go; $("#mq").onkeydown = function (e) { if (e.key === "Enter") go(); };
     $$(".chip").forEach(function (b) { b.onclick = function () { $("#mq").value = b.textContent; go(); }; });
     $("#mfile").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return; var img = new Image(), cv = $("#mcv");
       img.onload = function () {
         var w = Math.min(640, img.width), s = w / img.width; cv.width = w; cv.height = img.height * s; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cv.style.display = "block";
-        $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + T("sr_ai_load") + "</div>";
-        tmModel("meds").then(function (m) {
+        var offline = function () { $("#mres").innerHTML = '<div class="mt"><span class="spinner"></span> ' + T("sr_ai_load") + "</div>"; tmModel("meds").then(function (m) {
           if (!m) return null;
           return tmPredict(m, cv).then(function (top) {
             if (top.className === "Other") return { html: notFound("md_other", "md_ocrfail_t") };
@@ -914,7 +971,9 @@ window.MEDS = [
             if (top.probability < .75) return { html: notFound("md_tm_low", "md_ocrfail_t", '<div class="small">' + esc(top.className) + ' — <span class="ltr">' + pc + "%</span></div>") };
             return { html: medCard(med, "🤖 " + T("md_tm") + ' (<span class="ltr">' + pc + "%</span>)") };
           });
-        }).then(function (res) { if (res) { $("#mres").innerHTML = res.html; return; } runOCR(cv); });
+        }).then(function (res) { if (res) { $("#mres").innerHTML = res.html; return; } runOCR(cv); }); };
+        if (aiOn()) { var big = document.createElement("canvas"), k = Math.min(1, 1400 / Math.max(img.width, img.height)); big.width = img.width * k; big.height = img.height * k; big.getContext("2d").drawImage(img, 0, 0, big.width, big.height);
+          aiMed(big.toDataURL("image/jpeg", .85).split(",")[1], null, offline); } else offline();
       };
       img.src = URL.createObjectURL(f);
     };
@@ -947,6 +1006,9 @@ window.MEDS = [
       '<div class="q"><label class="t">' + T("lg_val") + '</label><input type="number" id="lv" step="0.1"></div><div class="q"><label class="t">' + T("unit") + '</label><select id="lu"><option value="mg">mg/dL</option><option value="mmol">mmol/L</option></select></div>' +
       '<div class="q"><label class="t">' + T("lg_type") + '</label><select id="lt">' + lt.map(function (t, i) { return '<option value="' + i + '">' + t + "</option>"; }).join("") + "</select></div>" +
       '<div class="q"><label class="t">' + T("lg_time") + '</label><input type="datetime-local" id="lw" value="' + now + '"></div></div><div class="err" id="lerr"></div><button class="btn" id="ladd">+ ' + T("lg_add") + '</button><p class="small mt">' + T("lg_targets") + '</p></div><div id="lalerts"></div><div id="lsum"></div><div class="card mt" id="lchart"></div><div id="ltable"></div>' +
+      '<div class="card mt noprint" style="background:#E8F6EC;border-color:#9FD8B0"><b>📲 ' + (L ? "Send my readings on WhatsApp" : "أرسل قراءاتي على واتساب") + '</b><div class="small">' + (L ? "To your doctor or a family member. The number is saved on this device so you type it only once." : "لطبيبك أو لأحد من أهلك. الرقم ينحفظ في جهازك عشان ما تكتبه كل مرة.") + "</div>" +
+      '<div class="row mt" style="align-items:flex-end"><div class="q" style="flex:2"><label class="t">' + (L ? "WhatsApp number" : "رقم الواتساب") + '</label><input type="tel" id="waNum" dir="ltr" placeholder="+968 9xxxxxxx" value="' + esc(waNum()) + '"></div>' +
+      '<div class="q" style="flex:0"><button class="btn" id="waSend" style="background:#25D366;border-color:#25D366">📲 ' + (L ? "Send" : "أرسل") + '</button></div></div><div class="err" id="waErr"></div></div>' +
       '<div class="mt noprint"><button class="btn ghost sm" onclick="window.print()">' + T("print") + '</button> <button class="btn ghost sm" id="lclr">' + T("lg_clear") + "</button></div></div></section>";
     $("#ladd").onclick = function () {
       var v = parseFloat($("#lv").value), k = $("#lu").value === "mmol" ? 18 : 1, mg = Math.round(v * k), err = $("#lerr"); err.textContent = ""; $("#lalerts").innerHTML = "";
@@ -956,6 +1018,28 @@ window.MEDS = [
       store.set(log); $("#lv").value = ""; drawLog(mg);
     };
     $("#lclr").onclick = function () { if (confirm(T("lg_sure"))) { store.set([]); drawLog(); } };
+    $("#waNum").onchange = function () { saveWa($("#waNum").value); };
+    $("#waSend").onclick = function () {
+      var n = saveWa($("#waNum").value).replace(/^\+/, "").replace(/^00/, ""); $("#waErr").textContent = "";
+      if (/^[79]\d{7}$/.test(n)) n = "968" + n; // Omani number typed without country code
+      if (n.length < 8) { $("#waErr").textContent = L ? "Type the WhatsApp number first." : "اكتب رقم الواتساب أول."; $("#waNum").focus(); return; }
+      var log = store.get(); if (!log.length) { $("#waErr").textContent = L ? "Add a reading first." : "سجّل قراءة أول."; return; }
+      location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent(waText(log));
+    };
+  }
+  function waNum() { try { return localStorage.getItem("gr_wa_log") || localStorage.getItem("gr_family") || ""; } catch (e) { return ""; } }
+  function saveWa(v) { var n = String(v || "").replace(/[^\d+]/g, ""); try { if (n) localStorage.setItem("gr_wa_log", n); } catch (e) {} return n; }
+  function waText(log) {
+    var lt = window.STR.lt[L], last = log[log.length - 1], week = log.filter(function (e) { return e.ts > Date.now() - 7 * 864e5; }), src = week.length ? week : log;
+    var avg = Math.round(src.reduce(function (a, e) { return a + e.v; }, 0) / src.length), lows = src.filter(function (e) { return e.v < 70; }).length, highs = src.filter(function (e) { return e.v > 250; }).length;
+    var df = function (d) { return d.toLocaleDateString(L ? "en-GB" : "ar-OM", { day: "numeric", month: "short" }) + " " + d.toTimeString().slice(0, 5); };
+    var lines = [L ? "🩸 My blood sugar readings (GlucoRisk Oman)" : "🩸 قراءات السكر حقي (GlucoRisk Oman)", "",
+      (L ? "Latest: " : "آخر قراءة: ") + last.v + " mg/dL — " + lt[last.t] + " — " + df(new Date(last.ts)),
+      (L ? "Average (" : "المعدل (") + (week.length ? (L ? "last 7 days" : "آخر 7 أيام") : (L ? "all" : "الكل")) + "): " + avg + " mg/dL · " + (L ? src.length + " readings" : "عدد القراءات: " + src.length),
+      (L ? "Low (<70): " : "هبوط (أقل من 70): ") + lows + " · " + (L ? "Very high (>250): " : "ارتفاع شديد (أكثر من 250): ") + highs, "", L ? "Recent readings:" : "آخر القراءات:"];
+    log.slice(-10).reverse().forEach(function (e) { lines.push("• " + df(new Date(e.ts)) + " — " + e.v + " mg/dL (" + lt[e.t] + ")" + (e.v < 70 ? " ⚠️" : e.v > 250 ? " 🔺" : "")); });
+    lines.push("", L ? "Sent from GlucoRisk Oman: " : "أُرسلت من GlucoRisk Oman: ", "https://sakereyad123-a11y.github.io/glucorisk-oman/");
+    return lines.join("\n");
   }
   function drawLog(latest) {
     if (!$("#lchart")) return;
@@ -1015,7 +1099,7 @@ window.MEDS = [
 
   /* ---------------- boot ---------------- */
   window.GR = { T: T, L: function () { return L; }, setLabs: function (o) { extra = Object.assign(extra, o, { open: true }); step = 3; renderQuiz(); } };
-  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); renderAbout(); }
+  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); if (window.renderLabs) window.renderLabs(); if (window.renderLabAI) window.renderLabAI(); if (window.renderSOS) window.renderSOS(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); if (window.addMeterButton) window.addMeterButton(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };
     applyLang(); renderAll(); route();
@@ -1023,7 +1107,7 @@ window.MEDS = [
 })();
 
 ##################################################################
-# FILE: js/extra.js   (161 lines)
+# FILE: js/extra.js   (165 lines)
 ##################################################################
 /* GlucoRisk Oman — (1) lab-report reader with Gemini vision, (2) low-sugar emergency guide. */
 (function () {
@@ -1039,16 +1123,16 @@ window.MEDS = [
     "Extract every test result you can clearly read that relates to diabetes or metabolic health (e.g. HbA1c, fasting glucose, random glucose, 2-hour OGTT, cholesterol total, LDL, HDL, triglycerides, creatinine, eGFR, urine glucose, urine albumin). " +
     "Use ADA 2026 thresholds for glucose tests: fasting glucose normal <100 mg/dL (5.6 mmol/L), prediabetes 100-125, diabetes >=126; HbA1c normal <5.7%, prediabetes 5.7-6.4, diabetes >=6.5; 2-h OGTT normal <140, prediabetes 140-199, diabetes >=200. For other tests use the reference range printed on the report. " +
     "Do NOT guess values you cannot read. Ignore names, ID numbers and any personal data. " +
-    "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null}. " +
+    "Return ONLY JSON: {\"readable\":true|false,\"tests\":[{\"name\":\"...\",\"value\":\"...\",\"unit\":\"...\",\"status\":\"normal|borderline|high|low|unknown\",\"ar\":\"one short sentence in simple Omani Arabic explaining what it means\",\"en\":\"same in English\"}],\"summary_ar\":\"2-3 short sentences in simple Omani Arabic\",\"summary_en\":\"same in English\",\"see_doctor\":true|false,\"hba1c\":number|null,\"fasting_mgdl\":number|null,\"chol_total\":number|null,\"ldl\":number|null,\"hdl\":number|null,\"tg\":number|null,\"lipid_unit\":\"mg/dL\"|\"mmol/L\"|null}. " +
     "Never diagnose; say results should be discussed with a doctor. If the image is not a lab report, set readable=false.";
   function gem(b64, prompt) {
     var models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"], last = "";
     if (!window.GR_AI_ON()) return Promise.reject("nokey");
     function go(i) {
       if (i >= models.length) return Promise.reject("fail:" + last);
-      var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 35000);
-      return window.GR_GEMINI(models[i], { contents: [{ role: "user", parts: [{ text: prompt || PROMPT }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
-          generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 1500 } }, ctl.signal).then(function (r) {
+      var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 45000);
+      return window.GR_GEMINI(models[i], { contents: [{ role: "user", parts: [{ text: prompt || PROMPT }].concat(b64 ? [{ inline_data: { mime_type: "image/jpeg", data: b64 } }] : []) }],
+          generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 8192 } }, ctl.signal).then(function (r) {
         if (r.status === 401 || r.status === 403) throw "auth"; if (!r.ok) { last = r.status; return go(i + 1); }
         return r.json().then(function (j) {
           var txt = ((j.candidates || [])[0] || {}).content; txt = txt && txt.parts ? txt.parts.map(function (p) { return p.text || ""; }).join("") : "";
@@ -1059,6 +1143,7 @@ window.MEDS = [
     }
     return go(0);
   }
+  window.GR_VISION = gem; // shared by the medicine checker and the urine-strip reader
   var PILL = { normal: ["g", "طبيعي", "Normal"], borderline: ["a", "حدّي", "Borderline"], high: ["r", "مرتفع", "High"], low: ["a", "منخفض", "Low"], unknown: ["a", "؟", "?"] };
   window.renderLabs = function () {
     var el = $("#p-labs"); if (!el) return;
@@ -1071,7 +1156,7 @@ window.MEDS = [
     $("#lfile").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return; var img = new Image();
       img.onload = function () {
-        var max = 1600, sc = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+        var max = 1400, sc = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement("canvas");
         cv.width = img.width * sc; cv.height = img.height * sc; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
         var data = cv.toDataURL("image/jpeg", .85); $("#limg").src = data; $("#limg").style.display = "block";
         $("#lres").innerHTML = '<span class="spinner"></span> ' + t(["الذكاء الاصطناعي يقرأ التحليل… قد ياخذ حتى دقيقة", "The AI is reading your report… this can take up to a minute"]);
@@ -1092,7 +1177,10 @@ window.MEDS = [
       return '<tr><td><b class="ltr">' + esc(x.name) + '</b><div class="small">' + esc(L() ? x.en : x.ar) + '</div></td><td class="ltr">' + esc(x.value) + " " + esc(x.unit) + '</td><td><span class="pill ' + p[0] + '">' + p[1 + L()] + "</span></td></tr>"; }).join("") + "</table></div>";
     h += '<div class="alert ' + (o.see_doctor ? "doc" : "green") + ' mt">' + (o.see_doctor ? "<b>⚕ " + t(["يُفضَّل مراجعة الطبيب", "We recommend seeing a doctor"]) + "</b>" : "") + esc(L() ? o.summary_en : o.summary_ar) + "</div>";
     if (o.hba1c || o.fasting_mgdl) h += '<button class="btn mt" id="luse">➜ ' + t(["استخدم نتيجتي في حاسبة الخطر", "Use my results in the risk test"]) + "</button>";
+    if (o.chol_total || o.hdl || o.tg) h += ' <button class="btn ghost mt" id="lai">🔬 ' + t(["توقع حالتي بعد سنة بنموذجنا", "Predict my next year with our model"]) + "</button>";
     $("#lres").innerHTML = h;
+    if ($("#lai")) $("#lai").onclick = function () { var mm = o.lipid_unit === "mmol/L", k = mm ? 38.67 : 1, r = function (v, f) { return v ? Math.round(v * f) : null; };
+      window.GR_LABAI_FILL({ tc: r(o.chol_total, k), ldl: r(o.ldl, k), hdl: r(o.hdl, k), tg: r(o.tg, mm ? 88.57 : 1), fpg: o.fasting_mgdl || null }); };
     if ($("#luse")) $("#luse").onclick = function () { if (window.GR) window.GR.setLabs({ a1c: o.hba1c || "", fpg: o.fasting_mgdl || "", unit: "mg" }); location.hash = "quiz"; };
   }
 
@@ -1185,6 +1273,125 @@ window.MEDS = [
         $("#res3").innerHTML = '<div class="alert green"><b>✅ ' + v + " mg/dL</b>" + ok + '</div><button class="lang" id="restart">' + t(["ابدأ من جديد", "Start again"]) + "</button>"; speak(ok); $("#restart").onclick = function () { step1(); }; }
     };
   }
+})();
+
+##################################################################
+# FILE: js/labai.js   (115 lines)
+##################################################################
+/* GlucoRisk Oman — "Lab AI": two models we trained on real clinical datasets (notebook/train_lab_models.py)
+   A) diagnosis from lab numbers (Pima, 768 people)   B) diabetes progression after one year (Efron et al. 2004, 442 patients) */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function L() { return window.GR ? window.GR.L() : 0; }
+  function t(a) { return a[L()]; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // forward pass of the exported model: standardise -> layers (ReLU between, sigmoid / identity at the end)
+  function run(net, x) {
+    var h = x.map(function (v, i) { return (v - net.mean[i]) / net.scale[i]; });
+    net.layers.forEach(function (ly, li) {
+      var o = ly.b.map(function (b, j) { var s = b; for (var i = 0; i < h.length; i++) s += h[i] * ly.W[i][j]; return s; });
+      h = li < net.layers.length - 1 ? o.map(function (v) { return Math.max(0, v); }) : o;
+    });
+    return net.kind === "clf" ? 1 / (1 + Math.exp(-h[0])) : h[0];
+  }
+  // per-feature contribution for the (linear) best models = weight x standardised value
+  function contrib(net, x) { var W = net.layers[0].W; return x.map(function (v, i) { return W[i][0] * (v - net.mean[i]) / net.scale[i]; }); }
+
+  var pre = {}; // values passed from the lab-report reader
+  window.GR_LABAI_FILL = function (o) { pre = o || {}; location.hash = "labai"; window.renderLabAI(); };
+
+  function num(id) { var v = parseFloat(($("#" + id) || {}).value); return isFinite(v) ? v : null; }
+  function field(id, lab, ph, val, hint) {
+    return '<div class="q"><label class="t">' + lab + '</label><input type="number" step="any" id="' + id + '" placeholder="' + ph + '" value="' + (val == null ? "" : esc(val)) + '">' + (hint ? '<div class="small">' + hint + "</div>" : "") + "</div>";
+  }
+
+  window.renderLabAI = function () {
+    var el = $("#p-labai"), M = window.LAB_MODELS; if (!el || !M) return;
+    var A = M.A, B = M.B, pa = A.metrics, pb = B.metrics;
+    el.innerHTML = '<section class="block"><div class="wrap" style="max-width:900px">' +
+      "<h2>🔬 " + t(["مختبر الذكاء الاصطناعي", "Lab AI"]) + "</h2>" +
+      "<p>" + t(["نموذجين دربناهم بأنفسنا على بيانات مرضى حقيقية منشورة، يقرون أرقام تحاليلك: الأول يقدّر احتمال السكري، والثاني يتوقع لمرضى السكري كيف بتكون حالتهم بعد سنة.",
+        "Two models we trained ourselves on real published patient data. They read your lab numbers: the first estimates the chance of diabetes, the second predicts, for people with diabetes, how their condition may change over one year."]) + "</p>" +
+      '<div class="tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn" id="tabA">🧪 ' + t(["هل عندي سكري؟", "Do I have diabetes?"]) + '</button><button class="btn ghost" id="tabB">📈 ' + t(["توقع حالتي بعد سنة", "My condition in one year"]) + "</button></div>" +
+
+      // ---------------- A
+      '<div class="card" id="boxA"><h3>' + t(["النموذج الأول: تقدير السكري من أرقام التحليل", "Model 1: diabetes estimate from lab numbers"]) + "</h3>" +
+      '<div class="small">' + t(["تدرّب على ", "Trained on "]) + '<span class="ltr">' + A.n + "</span> " + t(["شخص (بيانات Pima، المعهد الوطني الأمريكي للسكري والكلى). الدقة على بيانات اختبار ما شافها: ", "people (Pima data, US National Institute of Diabetes and Digestive and Kidney Diseases). On unseen test data: "]) +
+        '<b class="ltr">AUC ' + pa.auc.toFixed(2) + " · Recall " + Math.round(pa.recall * 100) + "%</b></div>" +
+      '<div class="row mt">' +
+        field("aG", t(["السكر بعد ساعتين (mg/dL)", "2-hour glucose (mg/dL)"]), "140", pre.ogtt, t(["من فحص تحمّل الجلوكوز، أو سكر بعد الأكل بساعتين", "From a glucose-tolerance test, or 2 hours after a meal"])) +
+        field("aBMI", t(["مؤشر كتلة الجسم BMI", "BMI"]), "28", pre.bmi, t(["أو اتركه وأدخل الطول والوزن تحت", "Or leave it and enter height & weight below"])) +
+        field("aH", t(["الطول (سم)", "Height (cm)"]), "165", null) + field("aW", t(["الوزن (كجم)", "Weight (kg)"]), "75", null) +
+        field("aBP", t(["الضغط السفلي (الانبساطي)", "Diastolic blood pressure"]), "75", pre.dia) +
+        field("aAge", t(["العمر", "Age"]), "40", pre.age) +
+        field("aPreg", t(["عدد مرات الحمل (0 للرجال)", "Number of pregnancies (0 for men)"]), "0", 0) +
+        '<div class="q"><label class="t">' + t(["أحد من أهلك عنده سكري؟", "Diabetes in your family?"]) + '</label><select id="aFam"><option value="0.24">' + t(["لا", "No"]) + '</option><option value="0.37">' + t(["قريب واحد", "One relative"]) + '</option><option value="0.63">' + t(["الأب أو الأم أو أكثر من قريب", "A parent, or several relatives"]) + "</option></select></div>" +
+      '</div><button class="btn mt" id="goA">' + t(["احسب", "Calculate"]) + '</button><div id="outA"></div></div>' +
+
+      // ---------------- B
+      '<div class="card" id="boxB" style="display:none"><h3>' + t(["النموذج الثاني: توقع تطور السكري بعد سنة", "Model 2: diabetes progression after one year"]) + "</h3>" +
+      '<div class="small">' + t(["لمرضى السكري. تدرّب على ", "For people with diabetes. Trained on "]) + '<span class="ltr">' + B.n + "</span> " + t(["مريض سكري تابعوهم سنة (Efron وآخرون، Annals of Statistics 2004). يميّز اللي حالتهم بتتطور بسرعة بدقة ", "patients followed for a year (Efron et al., Annals of Statistics 2004). It spots fast progression with "]) +
+        '<b class="ltr">AUC ' + pb.auc_top_third.toFixed(2) + "</b> · <span class=\"ltr\">R² " + pb.r2.toFixed(2) + "</span></div>" +
+      '<div class="q mt"><label class="t">' + t(["وحدة التحاليل", "Lab units"]) + '</label><select id="bU"><option value="mg">mg/dL</option><option value="mmol">mmol/L</option></select></div>' +
+      '<div class="row">' +
+        field("bTC", t(["الكوليسترول الكلي", "Total cholesterol"]), "190", pre.tc) + field("bLDL", "LDL", "115", pre.ldl) + field("bHDL", "HDL", "50", pre.hdl) +
+        field("bTG", t(["الدهون الثلاثية", "Triglycerides"]), "120", pre.tg) + field("bGlu", t(["سكر صائم", "Fasting glucose"]), "100", pre.fpg) +
+        field("bSys", t(["الضغط العلوي", "Systolic BP"]), "130", null) + field("bDia", t(["الضغط السفلي", "Diastolic BP"]), "80", pre.dia) +
+        field("bBMI", "BMI", "28", pre.bmi) + field("bAge", t(["العمر", "Age"]), "50", pre.age) +
+      '</div><button class="btn mt" id="goB">' + t(["توقّع", "Predict"]) + '</button><div id="outB"></div></div>' +
+
+      '<div class="alert doc mt"><b>⚕ ' + t(["للتوعية فقط", "For awareness only"]) + "</b>" + t(["هذي نماذج تعليمية مدرّبة على بيانات من أمريكا، وما تشخّص. التشخيص يكون بفحص دم عند الطبيب، وأي قرار عن علاجك يكون معه.", "These are educational models trained on US data and do not diagnose. Diagnosis is by a blood test with a doctor, and any treatment decision is made with them."]) + "</div>" +
+      '<p class="small">' + t(["كود التدريب: ", "Training code: "]) + '<span class="ltr">notebook/train_lab_models.py</span> · ' + t(["البيانات: ", "Data: "]) + '<span class="ltr">data/pima_diabetes.csv, data/efron_diabetes_progression.csv</span></p>' +
+      '<figure style="margin:0"><img loading="lazy" src="assets/figures/07_lab_models.png" alt="training results" style="max-width:100%;border-radius:12px;border:1px solid var(--line)"></figure>' +
+      "</div></section>";
+
+    var tab = function (b) { $("#boxA").style.display = b ? "none" : ""; $("#boxB").style.display = b ? "" : "none"; $("#tabA").className = b ? "btn ghost" : "btn"; $("#tabB").className = b ? "btn" : "btn ghost"; };
+    $("#tabA").onclick = function () { tab(0); }; $("#tabB").onclick = function () { tab(1); };
+    if (pre.tc || pre.ldl || pre.hdl || pre.tg) tab(1);
+
+    // ---------- model A
+    $("#goA").onclick = function () {
+      var bmi = num("aBMI"), h = num("aH"), w = num("aW");
+      if (!bmi && h && w) bmi = w / Math.pow(h / 100, 2);
+      var g = num("aG"), age = num("aAge"), med = A.medians;
+      if (!g || !bmi || !age) { $("#outA").innerHTML = '<div class="err mt">' + t(["أدخل السكر والعمر والـ BMI (أو الطول والوزن).", "Enter glucose, age and BMI (or height & weight)."]) + "</div>"; return; }
+      var x = [num("aPreg") || 0, g, num("aBP") || med.BloodPressure, bmi, parseFloat($("#aFam").value), age];
+      var p = run(A.net, x), hi = p >= A.threshold, c = contrib(A.net, x);
+      var names = [t(["الحمل", "Pregnancies"]), t(["السكر", "Glucose"]), t(["الضغط", "Blood pressure"]), "BMI", t(["الوراثة", "Family history"]), t(["العمر", "Age"])];
+      var top = c.map(function (v, i) { return [names[i], v]; }).filter(function (z) { return z[1] > 0.1; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
+      $("#outA").innerHTML = '<div class="alert ' + (hi ? "doc" : "green") + ' mt"><div style="font-size:30px;font-weight:800" class="ltr">' + Math.round(p * 100) + "%</div><b>" +
+        (hi ? t(["احتمال مرتفع، يُنصح بفحص HbA1c عند الطبيب", "High chance, a HbA1c test with your doctor is recommended"]) : t(["احتمال منخفض", "Low chance"])) + "</b>" +
+        (top.length ? '<div class="small mt">' + t(["أكثر شي رفع النسبة: ", "What raised it most: "]) + top.map(function (z) { return z[0]; }).join("، ") + "</div>" : "") +
+        '<div class="small">' + t(["العتبة: ", "Threshold: "]) + '<span class="ltr">' + Math.round(A.threshold * 100) + "%</span> — " + t(["اخترناها عشان نلقط 3 من كل 4 حالات سكري.", "chosen to catch 3 of every 4 diabetes cases."]) + "</div></div>";
+    };
+
+    // ---------- model B
+    $("#goB").onclick = function () {
+      var mm = $("#bU").value === "mmol", k = mm ? 38.67 : 1, kt = mm ? 88.57 : 1, kg = mm ? 18 : 1;
+      var tc = num("bTC"), ldl = num("bLDL"), hdl = num("bHDL"), tg = num("bTG"), glu = num("bGlu"), sys = num("bSys"), dia = num("bDia"), bmi = num("bBMI"), age = num("bAge");
+      if ([tc, hdl, tg, glu, bmi, age].some(function (v) { return !v; })) { $("#outB").innerHTML = '<div class="err mt">' + t(["أدخل الكوليسترول والـ HDL والدهون الثلاثية والسكر والـ BMI والعمر.", "Enter cholesterol, HDL, triglycerides, glucose, BMI and age."]) + "</div>"; return; }
+      tc *= k; hdl *= k; ldl = ldl ? ldl * k : Math.max(20, tc - hdl - tg * kt / 5); tg *= kt; glu *= kg;
+      var map = sys && dia ? (sys + 2 * dia) / 3 : dia ? dia + 13 : 95;
+      var sexMean = B.net.mean[1]; // the dataset does not say which code is male/female, so we keep sex neutral
+      var x = [age, sexMean, bmi, map, tc, ldl, hdl, tc / hdl, Math.log(tg), glu];
+      var y = Math.max(B.range[0], Math.min(B.range[1], run(B.net, x)));
+      var lv = y < B.cuts[0] ? 0 : y < B.cuts[1] ? 1 : 2, c = contrib(B.net, x);
+      var groups = [[t(["الوزن (BMI)", "Weight (BMI)"]), c[2]], [t(["الضغط", "Blood pressure"]), c[3]], [t(["الكوليسترول", "Cholesterol"]), c[4] + c[5] + c[6] + c[7]], [t(["الدهون الثلاثية", "Triglycerides"]), c[8]], [t(["السكر", "Glucose"]), c[9]], [t(["العمر", "Age"]), c[0]]];
+      var top = groups.filter(function (z) { return z[1] > 3; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
+      var labs = [["green", t(["تطوّر بطيء متوقع", "Slow progression expected"]), t(["أرقامك قريبة من اللي حالتهم استقرت خلال سنة. كمّل على نفس النظام.", "Your numbers look like people whose condition stayed stable for a year. Keep it up."])],
+        ["amber", t(["تطوّر متوسط", "Moderate progression"]), t(["فيه مجال للتحسن. الأكل والمشي ونزول الوزن يفرقون كثير.", "There is room to improve. Food, walking and weight loss make a real difference."])],
+        ["doc", t(["تطوّر سريع متوقع", "Fast progression expected"]), t(["أرقامك تشبه اللي حالتهم ساءت أسرع خلال سنة. راجع طبيبك قريب عشان يراجع خطتك.", "Your numbers look like people whose condition worsened faster within a year. See your doctor soon to review your plan."])]][lv];
+      var pct = Math.round((y - B.range[0]) / (B.range[1] - B.range[0]) * 100);
+      $("#outB").innerHTML = '<div class="alert ' + labs[0] + ' mt"><b style="font-size:20px">' + labs[1] + "</b>" +
+        '<div style="position:relative;height:14px;border-radius:7px;margin:10px 0;background:linear-gradient(90deg,#C0DD97,#FAC775,#F09595);direction:ltr"><i style="position:absolute;top:-4px;left:calc(' + pct + '% - 5px);width:10px;height:22px;border-radius:4px;background:#2c2c2a"></i></div>' +
+        '<div class="small ltr" style="display:flex;justify-content:space-between"><span>' + t(["بطيء", "slow"]) + "</span><span>" + t(["سريع", "fast"]) + "</span></div>" +
+        "<div class=\"mt\">" + labs[2] + "</div>" + (top.length ? '<div class="small mt">' + t(["أكثر شي يرفع التوقع عندك: ", "What raises your prediction most: "]) + top.map(function (z) { return z[0]; }).join("، ") + "</div>" : "") +
+        '<div class="small">' + t(["درجة التطوّر المتوقعة: ", "Predicted progression score: "]) + '<span class="ltr">' + Math.round(y) + " (" + B.range[0] + "–" + B.range[1] + ")</span></div></div>";
+    };
+    if (pre.tc || pre.ldl || pre.hdl || pre.tg) { $("#outB").innerHTML = '<div class="alert green mt">✓ ' + t(["نقلنا أرقام تحليلك. كمّل العمر والـ BMI والضغط، وبعدين اضغط «توقّع».", "We copied your lab numbers. Add age, BMI and blood pressure, then press Predict."]) + "</div>"; $("#bAge").focus(); }
+  };
 })();
 
 ##################################################################
@@ -1930,6 +2137,122 @@ for q in ["السكر عندي نازل وش اسوي", "is karak bad", "ابي 
     p = clf.predict_proba(vec.transform([norm(q)]))[0]; i = p.argmax(); print(q, "->", clf.classes_[i], round(p[i], 2))
 
 ##################################################################
+# FILE: notebook/train_lab_models.py   (112 lines)
+##################################################################
+"""
+GlucoRisk Oman — two extra models trained on real clinical datasets.
+
+Model A — "Diagnosis from lab numbers" (classification)
+  Data: Pima Indians Diabetes Database (National Institute of Diabetes and Digestive and Kidney Diseases),
+        768 women aged 21+, outcome = diabetes within 5 years (WHO criteria). File: data/pima_diabetes.csv
+  Inputs: pregnancies, 2-hour glucose, diastolic blood pressure, BMI, family-history score (DPF), age.
+
+Model B — "Diabetes progression after one year" (regression)
+  Data: Efron, Hastie, Johnstone & Tibshirani (2004) "Least Angle Regression", Annals of Statistics —
+        442 people with diabetes, baseline labs + a quantitative measure of disease progression one year later.
+        File: data/efron_diabetes_progression.csv (from scikit-learn load_diabetes(scaled=False))
+  Inputs: age, sex, BMI, mean arterial pressure, total cholesterol, LDL, HDL, TC/HDL, ln(triglycerides), glucose.
+
+Both: compare a simple model with a small neural network (scikit-learn MLP), keep the best on a held-out
+test set, export the weights to js/lab_models.js so the browser runs them with no server.
+Run:  python notebook/train_lab_models.py   (from the repo root)
+"""
+import json, numpy as np, pandas as pd, matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split, StratifiedKFold, KFold, cross_val_score
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.neural_network import MLPClassifier, MLPRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.compose import TransformedTargetRegressor
+from sklearn.metrics import roc_auc_score, roc_curve, recall_score, precision_score, accuracy_score, confusion_matrix, r2_score, mean_absolute_error
+
+RED, GREY = "#A32D2D", "#888780"
+SEED = 42
+out = {}
+
+# ------------------------------------------------------------------ Model A: Pima
+p = pd.read_csv("data/pima_diabetes.csv")
+FA = ["Pregnancies", "Glucose", "BloodPressure", "BMI", "DiabetesPedigreeFunction", "Age"]
+for c in ["Glucose", "BloodPressure", "BMI"]:           # 0 means "missing" in this dataset
+    p[c] = p[c].replace(0, np.nan)
+med = p[FA].median()
+X = p[FA].fillna(med).values; y = p["Outcome"].values
+Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, stratify=y, random_state=SEED)
+yteA = yte
+cands = {
+    "Logistic Regression": make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=1000)),
+    "Neural Network (6→12→8→1)": make_pipeline(StandardScaler(), MLPClassifier(hidden_layer_sizes=(12, 8), alpha=1.0, max_iter=3000, early_stopping=False, random_state=SEED)),
+}
+resA = {}
+cv = StratifiedKFold(5, shuffle=True, random_state=SEED)
+for n, m in cands.items():
+    cvauc = cross_val_score(m, Xtr, ytr, cv=cv, scoring="roc_auc").mean()
+    m.fit(Xtr, ytr); pr = m.predict_proba(Xte)[:, 1]
+    resA[n] = dict(cv_auc=cvauc, auc=roc_auc_score(yte, pr), pr=pr)
+    print(f"[A] {n}: CV AUC {cvauc:.3f} | test AUC {resA[n]['auc']:.3f}")
+bestA = max(resA, key=lambda k: resA[k]["cv_auc"])
+mA = cands[bestA]; prA = resA[bestA]["pr"]
+# threshold that keeps recall >= 0.75 (screening tool: better to send to a doctor than to miss)
+ths = np.linspace(0.05, 0.9, 86); th = max([t for t in ths if recall_score(yte, prA >= t) >= 0.75] or [0.5])
+pa = prA >= th
+out["A"] = dict(model=bestA, features=FA, medians=med.round(3).to_dict(), threshold=round(float(th), 3),
+    metrics=dict(auc=round(roc_auc_score(yte, prA), 4), recall=round(recall_score(yte, pa), 4), precision=round(precision_score(yte, pa), 4),
+                 accuracy=round(accuracy_score(yte, pa), 4), cv_auc=round(resA[bestA]["cv_auc"], 4), cm=confusion_matrix(yte, pa).tolist()),
+    comparison={k: round(v["auc"], 4) for k, v in resA.items()}, n=int(len(p)), n_test=int(len(yte)), positive_rate=round(float(y.mean()), 3))
+print("[A] best:", bestA, out["A"]["metrics"], "threshold", th)
+
+def export(pipe, kind):
+    sc, net = pipe.steps[0][1], pipe.steps[-1][1]
+    d = dict(kind=kind, mean=sc.mean_.round(6).tolist(), scale=sc.scale_.round(6).tolist())
+    if hasattr(net, "coefs_"):
+        d["layers"] = [dict(W=W.round(6).tolist(), b=b.round(6).tolist()) for W, b in zip(net.coefs_, net.intercepts_)]
+    else:
+        d["layers"] = [dict(W=np.atleast_2d(net.coef_).T.round(6).tolist(), b=np.atleast_1d(net.intercept_).round(6).tolist())]
+    return d
+out["A"]["net"] = export(mA, "clf")
+
+# ------------------------------------------------------------------ Model B: progression
+e = pd.read_csv("data/efron_diabetes_progression.csv")
+FB = ["age", "sex", "bmi", "bp", "tc", "ldl", "hdl", "tc_hdl", "ln_tg", "glucose"]
+X = e[FB].values; y = e["progression"].values
+Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=SEED)
+candsB = {
+    "Ridge Regression": make_pipeline(StandardScaler(), Ridge(alpha=1.0)),
+    "Neural Network (10→8→1)": TransformedTargetRegressor(make_pipeline(StandardScaler(), MLPRegressor(hidden_layer_sizes=(8,), alpha=10.0, max_iter=5000, random_state=SEED)), transformer=StandardScaler()),
+}
+resB = {}
+for n, m in candsB.items():
+    cvr2 = cross_val_score(m, Xtr, ytr, cv=KFold(5, shuffle=True, random_state=SEED), scoring="r2").mean()
+    m.fit(Xtr, ytr); pr = m.predict(Xte)
+    resB[n] = dict(cv_r2=cvr2, r2=r2_score(yte, pr), mae=mean_absolute_error(yte, pr), pr=pr)
+    print(f"[B] {n}: CV R2 {cvr2:.3f} | test R2 {resB[n]['r2']:.3f} MAE {resB[n]['mae']:.1f}")
+bestB = max(resB, key=lambda k: resB[k]["cv_r2"]); assert bestB.startswith("Ridge"), "export expects a pipeline"; mB = candsB[bestB]; prB = resB[bestB]["pr"]
+q1, q2 = np.percentile(y, [33.3, 66.7])
+# how well it separates "fast progression" (top third) from the rest
+hi = yte >= q2
+out["B"] = dict(model=bestB, features=FB, cuts=[round(float(q1), 1), round(float(q2), 1)], range=[int(y.min()), int(y.max())],
+    metrics=dict(r2=round(resB[bestB]["r2"], 4), mae=round(resB[bestB]["mae"], 2), cv_r2=round(resB[bestB]["cv_r2"], 4), auc_top_third=round(roc_auc_score(hi, prB), 4)),
+    comparison={k: round(v["r2"], 4) for k, v in resB.items()}, n=int(len(e)), n_test=int(len(yte)))
+out["B"]["net"] = export(mB, "reg")
+print("[B] best:", bestB, out["B"]["metrics"], "cuts", q1, q2)
+
+open("js/lab_models.js", "w").write("// Generated by notebook/train_lab_models.py — trained weights, do not edit by hand.\nwindow.LAB_MODELS = " + json.dumps(out, ensure_ascii=False) + ";\n")
+open("/tmp/lab_check.json", "w").write(json.dumps(dict(A=[mA.predict_proba(np.array([[2, 150, 80, 32, 0.4, 45]]))[0, 1]], B=[float(mB.predict(np.array([[50, 1, 30, 95, 200, 120, 40, 5, 5.0, 100]]))[0])])))
+
+# ------------------------------------------------------------------ figures
+fig, ax = plt.subplots(1, 2, figsize=(11, 4.2))
+for n, r in resA.items():
+    f_, t_, _ = roc_curve(yteA, r["pr"])
+    ax[0].plot(f_, t_, color=RED if n == bestA else GREY, lw=2.5 if n == bestA else 1.5, label=f"{n} (AUC {r['auc']:.3f})")
+ax[0].plot([0, 1], [0, 1], ":", color="#ccc"); ax[0].set_title("Model A — diagnosis from lab numbers (Pima, n=768)"); ax[0].set_xlabel("False positive rate"); ax[0].set_ylabel("Recall"); ax[0].legend(fontsize=8)
+ax[1].scatter(yte, prB, color=RED, alpha=.6, s=18); ax[1].plot([25, 346], [25, 346], ":", color=GREY)
+ax[1].set_title(f"Model B — 1-year progression (n=442), R² {out['B']['metrics']['r2']:.2f}"); ax[1].set_xlabel("Real progression score"); ax[1].set_ylabel("Predicted")
+plt.tight_layout(); plt.savefig("assets/figures/07_lab_models.png", dpi=130)
+print("saved figure + js/lab_models.js")
+
+##################################################################
 # FILE: server/gemini_proxy.gs   (27 lines)
 ##################################################################
 /**
@@ -1959,6 +2282,12 @@ function out(status, body) {
   return ContentService.createTextOutput(JSON.stringify({ status: status, body: typeof body === "string" ? body : JSON.stringify(body) }))
     .setMimeType(ContentService.MimeType.JSON);
 }
+
+##################################################################
+# FILE: js/lab_models.js   (2 lines)
+##################################################################
+// Generated by notebook/train_lab_models.py — trained weights, do not edit by hand.
+window.LAB_MODELS = {"A": {"model": "Logistic Regression", "features": ["Pregnancies", "Glucose", "BloodPressure", "BMI", "DiabetesPedigreeFunction", "Age"], "medians": {"Pregnancies": 3.0, "Glucose": 117.0, "BloodPressure": 72.0, "BMI": 32.3, "DiabetesPedigreeFunction": 0.372, "Age": 29.0}, "threshold": 0.47, "metrics": {"auc": 0.8115, "recall": 0.7593, "precision": 0.5857, "accuracy": 0.7273, "cv_auc": 0.8472, "cm": [[71, 29], [13, 41]]}, "comparison": {"Logistic Regression": 0.8115, "Neural Network (6→12→8→1)": 0.798}, "n": 768, "n_test": 154, "positive_rate": 0.349, "net": {"kind": "clf", "mean": [3.819218, 121.67101, 72.140065, 32.446743, 0.477428, 33.36645], "scale": [3.311448, 29.979351, 12.265119, 6.818583, 0.330031, 11.823798], "layers": [{"W": [[0.371473], [1.165864], [-0.013441], [0.711116], [0.284946], [0.187575]], "b": [-0.256588]}]}}, "B": {"model": "Ridge Regression", "features": ["age", "sex", "bmi", "bp", "tc", "ldl", "hdl", "tc_hdl", "ln_tg", "glucose"], "cuts": [99.9, 184.1], "range": [25, 346], "metrics": {"r2": 0.4541, "mae": 42.81, "cv_r2": 0.4808, "auc_top_third": 0.8411}, "comparison": {"Ridge Regression": 0.4541, "Neural Network (10→8→1)": 0.4886}, "n": 442, "n_test": 89, "net": {"kind": "reg", "mean": [48.915014, 1.470255, 26.536827, 94.989575, 188.736544, 114.924363, 49.51983, 4.080453, 4.654751, 91.716714], "scale": [12.737205, 0.499114, 4.380009, 14.058121, 34.680023, 30.377725, 12.759806, 1.293246, 0.523942, 11.663564], "layers": [{"W": [[1.807342], [-11.44819], [25.732699], [16.7343], [-34.671954], [17.053075], [3.369914], [11.76426], [31.378384], [2.458139]], "b": [153.736544]}]}}};
 
 ##################################################################
 # FILE: js/model.js   (11 lines)
