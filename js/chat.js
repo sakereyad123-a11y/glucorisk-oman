@@ -144,7 +144,7 @@
     return c.join(". ");
   }
   var SYS = "You are Abdulmalik (عبدالملك), a friendly young Omani nurse character on GlucoRisk Oman, a student-built diabetes awareness website. " +
-    "Answer ONLY about diabetes, blood sugar, healthy eating (including Omani food), exercise, Ramadan fasting, and how to use this website (pages: risk test, smart plate, how sugar is measured, urine strip reader, medicine checker, glucose log, about the model). " +
+    "Answer ONLY about diabetes, blood sugar, healthy eating (including Omani food), exercise, Ramadan fasting, and how to use this website (pages: risk test, how sugar is measured, urine strip reader, medicine checker, glucose log, about the model). " +
     "Reply in the user's language; for Arabic use simple Gulf (Omani) dialect. Keep answers under 70 words, warm and clear, suitable for elderly people and children. " +
     "Never diagnose, never give medicine doses or insulin doses, never tell someone to start or stop a medicine; tell them to ask their doctor or pharmacist for anything about their own case. " +
     "For emergencies (fainting, chest pain, breathing trouble, confusion, very low sugar not improving) tell them to call 9999 immediately. " +
@@ -321,7 +321,6 @@
   var STEPS = [
     [null, ["أهلاً! أنا عبدالملك 👨‍⚕️ بوريك الموقع في دقيقة.", "Hi! I'm Abdulmalik 👨‍⚕️ Let me show you the site in a minute."]],
     ["quiz", ["هنا «احسب خطرك»: 14 سؤال، والذكاء الاصطناعي يقولك خطر إصابتك بالسكري ويشرح ليش.", "\"Risk test\": 14 questions, and the AI tells you your diabetes risk and why."]],
-    ["plate", ["صوّر أكلك، وأنا أحسب لك السكريات اللي فيه.", "Photograph your meal and I'll estimate its carbs."]],
     ["measure", ["هنا تتعلم كيف ينقاس السكر، وتحرك سكر الدم وتشوف شريط البول يتلون فوق 180.", "Here you learn how sugar is measured — move blood sugar and watch the urine strip change above 180."]],
     ["strip", ["صوّر شريط البول، وأنا أقرأ لون مربع الجلوكوز.", "Photograph a urine strip and I'll read the glucose pad."]],
     ["meds", ["اكتب اسم أي دواء أو صوّر علبته، وأقولك تأثيره على السكر.", "Type any medicine or photograph its box and I'll tell you its effect on sugar."]],

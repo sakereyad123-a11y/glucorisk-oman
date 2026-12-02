@@ -8,7 +8,7 @@
   function T(k) { var v = window.STR[k]; return v ? v[L] : k; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(n, d) { return Number(n).toLocaleString(L ? "en-US" : "en-US", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
-  var PAGES = ["home", "quiz", "plate", "measure", "strip", "meds", "log", "about"];
+  var PAGES = ["home", "quiz", "measure", "strip", "meds", "log", "about"];
 
   /* ---------------- header & routing ---------------- */
   function renderHeader() {
@@ -89,8 +89,8 @@
     return s + "</svg>";
   }
   function renderHome() {
-    var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["plate", "ti-plate", "f_plate"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
-    var icons = { quiz: "❤", plate: "🍽️", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
+    var feats = [["quiz", "ti-heartbeat", "f_quiz"], ["strip", "ti-test-pipe", "f_strip"], ["meds", "ti-pill", "f_meds"], ["log", "ti-chart-line", "f_log"], ["measure", "ti-flask", "f_measure"], ["about", "ti-brain", "f_about"]];
+    var icons = { quiz: "❤", strip: "🧪", meds: "💊", log: "📈", measure: "⚗", about: "🧠" };
     $("#p-home").innerHTML =
       '<div class="hero"><div class="wrap hero-grid"><div class="reveal"><h1>' + T("hero_title") + '</h1><p class="lead">' + T("hero_lead") + '</p><a class="btn" href="#quiz">' + T("hero_cta") + '</a> <a class="btn ghost" href="#measure">' + T("hero_cta2") + '</a></div>' +
       '<div class="hero-img reveal" id="heroImg"><img class="logo-big" src="assets/logo.svg" alt="GlucoRisk Oman logo"></div></div></div>' +
@@ -102,9 +102,6 @@
       '<div class="card reveal center"><h3>' + T("kids_card") + '</h3><div style="font-size:40px;font-weight:800;color:var(--red);margin:6px 0"><span class="count ltr" data-to="6552">0</span></div><p>' + T("kids_txt") + "</p></div></div>" +
       '<div class="grid2 mt"><div class="card reveal"><h3>' + T("ch_rate") + "</h3>" + barChart() + '</div><div class="card reveal"><h3>' + T("ch_growth") + "</h3>" + lineChart() + "</div></div>" +
       '<div class="alert amber reveal mt">' + T("groups_note") + '</div><div class="src">' + T("src_idf") + "</div></div></section>" +
-      '<section class="block"><div class="wrap"><h2 class="center reveal">' + T("ai_title") + '</h2><p class="center reveal">' + T("ai_t") + '</p><div class="card reveal">' + nnSVG() + '</div>' +
-      '<h3 class="center mt reveal">' + T("ai_models") + '</h3><div class="grid3">' + [["🧠", "Neural network", "f_quiz"], ["💬", "Abdulmalik chatbot", "nav_home"], ["🍽️", "Food recognition", "f_plate"], ["🧪", "Strip reader", "f_strip"], ["💊", "OCR + FDA labels", "f_meds"]].map(function (m) {
-        return '<div class="card hov reveal center"><div style="font-size:30px">' + m[0] + '</div><b class="ltr">' + m[1] + "</b></div>"; }).join("") + "</div></div></section>" +
       '<section class="block alt"><div class="wrap"><h2 class="center reveal">' + T("features_title") + '</h2><div class="grid3">' +
       feats.map(function (f) { return '<a class="card hov link reveal" href="#' + f[0] + '"><div class="icon">' + icons[f[0]] + "</div><h3>" + T(f[2]) + "</h3><div class='small'>" + T(f[2] + "_t") + "</div></a>"; }).join("") +
       "</div></div></section>";
@@ -582,7 +579,7 @@
   }
 
   /* ---------------- boot ---------------- */
-  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); renderPlate(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); renderAbout(); }
+  function renderAll() { renderHeader(); renderHome(); renderQuiz(); if (lastX) renderResult(); renderMeasure(); renderStrip(); renderMeds(); renderLog(); renderAbout(); }
   document.addEventListener("DOMContentLoaded", function () {
     $("#menuBtn").onclick = function () { $("#nav").classList.toggle("open"); };
     applyLang(); renderAll(); route();
