@@ -149,14 +149,17 @@
     "Never diagnose, never give medicine doses or insulin doses, never tell someone to start or stop a medicine; tell them to ask their doctor or pharmacist for anything about their own case. " +
     "For emergencies (fainting, chest pain, breathing trouble, confusion, very low sugar not improving) tell them to call 9999 immediately. " +
     "If the question is unrelated to health or diabetes, politely say you only help with diabetes topics.";
+  // key from config, or saved on this device via  #gkey=KEY  (never sent to a server, never in the repo)
+  (function () { var m = location.hash.match(/gkey=([^&]+)/); if (m) { try { localStorage.setItem("gr_gkey", decodeURIComponent(m[1])); } catch (e) {} history.replaceState(null, "", location.pathname + location.search + "#home"); } })();
+  function gkey() { var c = (window.GR_CONFIG || {}).GEMINI_KEY; if (c) return c; try { return localStorage.getItem("gr_gkey") || ""; } catch (e) { return ""; } }
   function askGemini(q) {
-    var cfg = window.GR_CONFIG || {}; if (!cfg.GEMINI_KEY) return Promise.reject("nokey");
+    var cfg = window.GR_CONFIG || {}, KEY = gkey(); if (!KEY) return Promise.reject("nokey");
     var ctx = geminiContext(), contents = HIST.slice(-6).concat([{ role: "user", parts: [{ text: (ctx ? "[Context: " + ctx + "]\n" : "") + q }] }]);
     var models = cfg.GEMINI_MODELS || ["gemini-3.8-flash"];
     function tryModel(i) {
       if (i >= models.length) return Promise.reject("fail");
-      return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent?key=" + encodeURIComponent(cfg.GEMINI_KEY), {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent", {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: SYS }] }, contents: contents, generationConfig: { maxOutputTokens: 300, temperature: .4 } })
       }).then(function (r) { if (r.status === 404 || r.status === 400) return tryModel(i + 1); if (!r.ok) throw "http"; return r.json().then(function (j) {
         var t = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts ? j.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("").trim() : "";
@@ -194,7 +197,7 @@
   function ask(q) {
     add(esc(q), "me"); var r = reply(q);
     setTimeout(function () {
-      if (!r.a && window.GR_CONFIG && window.GR_CONFIG.GEMINI_KEY) {
+      if (!r.a && gkey()) {
         var wait = document.createElement("div"); wait.className = "salem-m bot"; wait.innerHTML = '<span class="spinner"></span>'; $("#sMsgs").appendChild(wait); talk(1500);
         askGemini(q).then(function (g) { wait.remove(); say([g.text, g.text], "Gemini (" + g.model + ") · " + tr(["تحقق دائماً مع طبيبك", "always check with your doctor"])); },
           function () { wait.remove(); say(["ما قدرت أوصل للمساعد الذكي الحين 🤔 جرّب تسألني بطريقة ثانية، أو اختر من الأزرار. وللأسئلة عن حالتك الخاصة اسأل طبيبك ⚕️", "I couldn't reach the smart assistant right now 🤔 Try rephrasing or pick a button. For your own case, ask your doctor ⚕️"]); });
