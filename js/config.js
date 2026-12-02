@@ -8,5 +8,5 @@
 // The key is saved only in that browser (the part after # is never sent to any server).
 window.GR_CONFIG = {
   GEMINI_KEY: "",
-  GEMINI_MODELS: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
+  GEMINI_MODELS: ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
 };
