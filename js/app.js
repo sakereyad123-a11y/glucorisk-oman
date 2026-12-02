@@ -338,7 +338,21 @@
   function medCard(m, how) {
     var e = EFF[m.e];
     return '<div class="card mt"><div class="small">' + (how || "") + '</div><h3>' + esc(m.n[L ? 0 : 1]) + ' <span class="small ltr">' + esc(m.n[L ? 1 : 0]) + '</span></h3><span class="pill ' + e[0] + '">' + e[1] + " " + T("eff_" + m.e) + '</span><p class="mt"><b>' + T("md_why") + "</b> " + m.t[L] + '</p><div class="small">' + T("md_src") + ": " +
-      m.src.map(function (s) { var x = window.MED_SRC[s]; return x[1].charAt(0) === "#" ? esc(x[0]) : '<a href="' + x[1] + '" target="_blank" rel="noopener">' + esc(x[0]) + "</a>"; }).join(" · ") + '</div><div class="alert amber mt">' + T("md_safety") + "</div></div>";
+      m.src.map(function (s) { var x = window.MED_SRC[s]; return x[1].charAt(0) === "#" ? esc(x[0]) : '<a href="' + x[1] + '" target="_blank" rel="noopener">' + esc(x[0]) + "</a>"; }).join(" · ") + "</div>" + glucoseContext(m.e) + '<div class="alert amber mt">' + T("md_safety") + "</div></div>";
+  }
+
+  /* ---------------- medicine advice based on the latest glucose-log reading ---------------- */
+  function glucoseContext(eff) {
+    var log = (function () { try { return JSON.parse(localStorage.getItem("gr_log") || "[]"); } catch (e) { return memLog; } })();
+    if (!log.length) return '<div class="alert mt" style="background:var(--bg2);border-color:var(--line)">📈 ' + T("cx_none") + ' <a href="#log">' + T("nav_log") + "</a></div>";
+    var last = log.reduce(function (a, b) { return b.ts >= a.ts ? b : a; }), v = last.v, old = Date.now() - last.ts > 864e5;
+    var st = v < 70 ? "low" : v > 180 ? "high" : "norm", e = eff === "nolabel" || eff === "none" ? "neutral" : eff === "caution" ? "raise" : eff;
+    var key = e === "neutral" ? "cx_neutral" : e === "mixed" ? "cx_mixed" : "cx_" + st + "_" + e;
+    if (!window.STR[key]) key = st === "norm" && e === "mask" ? "cx_norm_lower" : "cx_mixed";
+    var cls = (st === "low" && e !== "neutral") || (st === "high" && e === "raise") ? "doc" : (st === "high" && e === "lower") ? "green" : e === "neutral" ? "green" : "amber";
+    var d = new Date(last.ts), when = d.toLocaleDateString(L ? "en-GB" : "ar-OM", { day: "numeric", month: "short" }) + " " + d.toTimeString().slice(0, 5);
+    return '<div class="alert ' + cls + ' mt"><b>' + (cls === "doc" ? "⚕ " : "📈 ") + T("cx_title") + '</b><div class="small">' + T("cx_last") + ' <span class="ltr" style="font-weight:800">' + v + ' mg/dL</span> · <span class="ltr">' + when + "</span> " + (old ? T("cx_old") : "") +
+      "</div><div style=\"margin-top:6px\">" + T(key) + '</div><div class="small" style="margin-top:6px"><b style="display:inline">⚕ ' + T("cx_doc") + "</b></div></div>";
   }
   function notFound(title, txt, extraHtml) { return '<div class="alert doc mt"><b>⚕ ' + T(title) + "</b>" + T(txt) + (extraHtml || "") + "</div>"; }
 
@@ -365,7 +379,7 @@
     var e = f.e === "nolabel" ? ["g", "📄"] : EFF[f.e];
     return '<div class="card mt"><div class="small">' + (how || "") + " " + T("md_fda_src") + '</div><h3 class="ltr" style="text-align:start">' + esc(f.brand) + (f.generic ? ' <span class="small">(' + esc(f.generic) + ")</span>" : "") + '</h3><span class="pill ' + e[0] + '">' + e[1] + " " + T("eff_" + f.e) + "</span>" +
       (f.ex.length ? f.ex.map(function (x) { return '<blockquote class="ltr small" style="text-align:left;border-left:3px solid var(--red-200);margin:10px 0;padding:4px 10px;color:var(--ink)">“' + esc(x) + "”</blockquote>"; }).join("") : '<p class="small">' + T("md_fda_none") + "</p>") +
-      (f.setid ? '<a class="small" target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=' + encodeURIComponent(f.setid) + '">' + T("md_label") + "</a>" : "") +
+      glucoseContext(f.e) + (f.setid ? '<a class="small" target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=' + encodeURIComponent(f.setid) + '">' + T("md_label") + "</a>" : "") +
       '<div class="alert doc mt"><b>⚕ ' + T("doc_title") + "</b>" + T("md_fda_auto") + '</div><div class="alert amber">' + T("md_safety") + "</div></div>";
   }
   function searchFDA(q, how) {
