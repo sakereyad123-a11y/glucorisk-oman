@@ -59,7 +59,7 @@ pa = prA >= th
 out["A"] = dict(model=bestA, features=FA, medians=med.round(3).to_dict(), threshold=round(float(th), 3),
     metrics=dict(auc=round(roc_auc_score(yte, prA), 4), recall=round(recall_score(yte, pa), 4), precision=round(precision_score(yte, pa), 4),
                  accuracy=round(accuracy_score(yte, pa), 4), cv_auc=round(resA[bestA]["cv_auc"], 4), cm=confusion_matrix(yte, pa).tolist()),
-    comparison={k: round(v["auc"], 4) for k, v in resA.items()}, n=int(len(p)), n_test=int(len(yte)), positive_rate=round(float(y.mean()), 3))
+    comparison={k: dict(cv=round(float(v["cv_auc"]), 4), test=round(float(v["auc"]), 4)) for k, v in resA.items()}, n=int(len(p)), n_test=int(len(yte)), positive_rate=round(float(y.mean()), 3))
 print("[A] best:", bestA, out["A"]["metrics"], "threshold", th)
 
 def export(pipe, kind):
@@ -93,7 +93,7 @@ q1, q2 = np.percentile(y, [33.3, 66.7])
 hi = yte >= q2
 out["B"] = dict(model=bestB, features=FB, cuts=[round(float(q1), 1), round(float(q2), 1)], range=[int(y.min()), int(y.max())],
     metrics=dict(r2=round(resB[bestB]["r2"], 4), mae=round(resB[bestB]["mae"], 2), cv_r2=round(resB[bestB]["cv_r2"], 4), auc_top_third=round(roc_auc_score(hi, prB), 4)),
-    comparison={k: round(v["r2"], 4) for k, v in resB.items()}, n=int(len(e)), n_test=int(len(yte)))
+    comparison={k: dict(cv=round(float(v["cv_r2"]), 4), test=round(float(v["r2"]), 4)) for k, v in resB.items()}, n=int(len(e)), n_test=int(len(yte)))
 out["B"]["net"] = export(mB, "reg")
 print("[B] best:", bestB, out["B"]["metrics"], "cuts", q1, q2)
 

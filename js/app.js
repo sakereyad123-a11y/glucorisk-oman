@@ -638,13 +638,30 @@
   }
 
   /* ---------------- ABOUT ---------------- */
+
+  function labAICard() {
+    var LM = window.LAB_MODELS; if (!LM) return "";
+    var A = LM.A, B = LM.B, row = function (k, best, v) { return "<tr" + (k === best ? ' style="font-weight:700;background:#FCEBEB"' : "") + '><td class="ltr">' + k + (k === best ? " ✓" : "") + '</td><td class="ltr">' + v.cv.toFixed(3) + '</td><td class="ltr">' + v.test.toFixed(3) + "</td></tr>"; },
+      hd = function (m) { return "<tr><th>" + T("model") + '</th><th class="ltr">CV ' + m + '</th><th class="ltr">Test ' + m + "</th></tr>"; };
+    return '<div class="card reveal mt"><h3>🔬 ' + (L ? "Lab AI — two more models we trained" : "مختبر الذكاء — نموذجين إضافيين دربناهم") + "</h3><p>" +
+      (L ? "Trained with scikit-learn on real published clinical data. In each one we compared a simple model with a neural network and kept the one that scored best on cross-validation (CV, on training data) before looking at the test set: on these small datasets the simpler model won by a small margin."
+         : "دربناهم بمكتبة scikit-learn على بيانات طبية حقيقية منشورة. في كل واحد قارنّا نموذج بسيط مع شبكة عصبية، واخترنا الأفضل في التحقق المتقاطع (CV، على بيانات التدريب) قبل لا نشوف بيانات الاختبار، وفاز النموذج الأبسط بفرق بسيط لأن البيانات صغيرة.") + "</p>" +
+      '<div class="grid2"><div><b>' + (L ? "1) Diabetes estimate from lab numbers" : "١) تقدير السكري من أرقام التحليل") + '</b><div class="small">' + (L ? "Pima (NIDDK) · " : "بيانات Pima (NIDDK) · ") + '<span class="ltr">' + A.n + "</span>" + (L ? " people · 6 inputs" : " شخص · 6 مدخلات") + "</div>" +
+        '<div class="tbl mt"><table>' + hd("AUC") + Object.keys(A.comparison).map(function (k) { return row(k, A.model, A.comparison[k]); }).join("") + "</table></div>" +
+        '<div class="small ltr">Recall ' + Math.round(A.metrics.recall * 100) + "% · Precision " + Math.round(A.metrics.precision * 100) + "% · CV AUC " + A.metrics.cv_auc.toFixed(2) + "</div></div>" +
+      "<div><b>" + (L ? "2) Diabetes progression after one year" : "٢) توقع تطور السكري بعد سنة") + '</b><div class="small">' + (L ? "Efron et al. 2004 · " : "Efron وآخرون 2004 · ") + '<span class="ltr">' + B.n + "</span>" + (L ? " patients · 10 inputs" : " مريض · 10 مدخلات") + "</div>" +
+        '<div class="tbl mt"><table>' + hd("R²") + Object.keys(B.comparison).map(function (k) { return row(k, B.model, B.comparison[k]); }).join("") + "</table></div>" +
+        '<div class="small ltr">MAE ' + B.metrics.mae.toFixed(1) + " · fast-progression AUC " + B.metrics.auc_top_third.toFixed(2) + " · CV R² " + B.metrics.cv_r2.toFixed(2) + "</div></div></div>" +
+      '<p class="small mt"><a href="#labai">' + (L ? "Try them →" : "جرّبهم ←") + '</a> · <span class="ltr">notebook/train_lab_models.py</span></p></div>';
+  }
   function renderAbout() {
     var c = M.comparison, rows = Object.keys(c).map(function (k) { var r = c[k]; return "<tr" + (k === "Neural Network" ? ' style="font-weight:700;background:#FCEBEB"' : "") + '><td class="ltr">' + k + '</td><td class="ltr">' + r.auc.toFixed(3) + '</td><td class="ltr">' + (r.recall * 100).toFixed(1) + '%</td><td class="ltr">' + (r.precision * 100).toFixed(1) + '%</td><td class="ltr">' + (r.accuracy * 100).toFixed(1) + "%</td></tr>"; }).join("");
     var li = function (k) { return "<ul>" + window.STR[k][L].map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>"; };
-    var figs = [["01_data_exploration", "EDA"], ["02_training_curves", "Loss / AUC per epoch"], ["03_roc_curves", "ROC"], ["04_confusion_matrix", "Confusion matrix"], ["05_feature_importance", "Feature importance"], ["06_chatbot_training", "Abdulmalik chatbot training"]];
+    var figs = [["01_data_exploration", "EDA"], ["02_training_curves", "Loss / AUC per epoch"], ["03_roc_curves", "ROC"], ["04_confusion_matrix", "Confusion matrix"], ["05_feature_importance", "Feature importance"], ["06_chatbot_training", "Abdulmalik chatbot training"], ["07_lab_models", "Lab AI: diagnosis (Pima) & 1-year progression (Efron)"]];
     var gen = [["IDF Diabetes Atlas, 11th ed. — Oman", "https://diabetesatlas.org/data-by-location/country/oman/"], ["CDC Diabetes Health Indicators — UCI ML Repository #891", "https://archive.ics.uci.edu/dataset/891"],
       ["Xie Z. et al. 2019 — Building risk prediction models for type 2 diabetes using machine learning (BRFSS), PMC6795062", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6795062/"], ["ADA Standards of Care in Diabetes — 2026, Section 2 (PMC12690183)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690183/"],
-      ["ADA — Hypoglycemia (low blood glucose) and the 15-15 rule", "https://diabetes.org/living-with-diabetes/hypoglycemia-low-blood-glucose"], ["Google Teachable Machine", "https://teachablemachine.withgoogle.com/"], ["Tesseract.js OCR", "https://tesseract.projectnaptha.com/"], ["openFDA — Drug labeling API (U.S. Food and Drug Administration)", "https://open.fda.gov/apis/drug/label/"], ["DailyMed — official drug labels (U.S. National Library of Medicine)", "https://dailymed.nlm.nih.gov/"]];
+      ["ADA — Hypoglycemia (low blood glucose) and the 15-15 rule", "https://diabetes.org/living-with-diabetes/hypoglycemia-low-blood-glucose"], ["Google Teachable Machine", "https://teachablemachine.withgoogle.com/"], ["Tesseract.js OCR", "https://tesseract.projectnaptha.com/"], ["openFDA — Drug labeling API (U.S. Food and Drug Administration)", "https://open.fda.gov/apis/drug/label/"], ["DailyMed — official drug labels (U.S. National Library of Medicine)", "https://dailymed.nlm.nih.gov/"],
+      ["Pima Indians Diabetes Database — NIDDK (Smith et al. 1988), 768 people", "https://github.com/npradaschnor/Pima-Indians-Diabetes-Dataset"], ["Efron B. et al. 2004 — Least Angle Regression, Annals of Statistics (442 diabetes patients)", "https://doi.org/10.1214/009053604000000067"]];
     var meds = Object.keys(window.MED_SRC).filter(function (k) { return k !== "none"; }).map(function (k) { return window.MED_SRC[k]; });
     $("#p-about").innerHTML = '<section class="block"><div class="wrap" style="max-width:960px"><h2>' + T("ab_title") + "</h2>" +
       '<div class="grid2"><div class="card reveal"><h3>' + T("ab_data") + "</h3><p>" + T("ab_data_t") + '</p></div><div class="card reveal"><h3>' + T("ab_net") + '</h3><p>' + T("ab_net_t") + '</p><div class="eq">14 → 32 (ReLU) → Dropout 0.2 → 16 (ReLU) → 1 (Sigmoid)</div><p class="small ltr">' + M.epochs_run + " epochs · " + M.train_seconds + "s · " + fmt(M.n_train) + " train / " + fmt(M.n_val) + " val / " + fmt(M.n_test) + " test</p></div></div>" +
@@ -652,11 +669,14 @@
       [[253680, 0, "", ["سجل لتدريب واختبار الشبكة العصبية", "records to train and test the neural network"]],
        [window.CHAT_MODEL ? window.CHAT_MODEL.n_examples : 2402, 0, "", ["جملة لتدريب عبدالملك (" + (window.CHAT_MODEL ? window.CHAT_MODEL.n_original : 526) + " أصلية + تنويعات) في 29 موضوع", "sentences to train Abdulmalik (" + (window.CHAT_MODEL ? window.CHAT_MODEL.n_original : 526) + " original + variations) in 29 topics"]],
        [250000, 0, "+", ["نشرة دواء رسمية (FDA) + 31 دواءً راجعناها يدوياً", "official FDA drug labels + 31 hand-reviewed medicines"]],
-       [14, 0, "", ["عاملاً يدخل الشبكة العصبية", "risk factors in the neural network"]]].map(function (k) {
+       [14, 0, "", ["عاملاً يدخل الشبكة العصبية", "risk factors in the neural network"]],
+       [4, 0, "", ["نماذج ذكاء اصطناعي دربناها بأنفسنا", "AI models we trained ourselves"]],
+       [1210, 0, "", ["مريض إضافي لتدريب مختبر الذكاء (768 + 442)", "extra patients to train Lab AI (768 + 442)"]]].map(function (k) {
         return '<div class="stat"><span class="n"><span class="count" data-to="' + k[0] + '" data-d="0" data-s="' + k[2] + '">0</span></span><div class="l">' + k[3][L] + "</div></div>"; }).join("") + "</div>" +
       '<p class="small mt">' + (L ? "The lab-report reader uses an AI vision model to read any lab sheet (HbA1c, fasting glucose, OGTT, cholesterol, kidney tests…) and classifies glucose results with ADA 2026 criteria." : "قارئ التحاليل يستخدم نموذج رؤية بالذكاء الاصطناعي يقرأ أي ورقة تحليل (التراكمي، الصائم، تحمل الجلوكوز، الكوليسترول، وظائف الكلى…)، ويصنّف نتائج السكر حسب معايير ADA 2026.") + "</p></div>" +
       '<div class="card reveal mt"><h3>' + T("ab_res") + '</h3><p class="small">' + T("ab_res_t") + '</p><div class="stats" style="margin-top:6px"><div class="stat"><span class="n"><span class="count" data-to="' + M.metrics.auc + '" data-d="3">0</span></span><div class="l">AUC</div></div><div class="stat"><span class="n"><span class="count" data-to="' + (M.metrics.recall * 100).toFixed(1) + '" data-d="1" data-s="%">0</span></span><div class="l">Recall</div></div><div class="stat"><span class="n"><span class="count" data-to="' + (M.metrics.accuracy * 100).toFixed(1) + '" data-d="1" data-s="%">0</span></span><div class="l">Accuracy</div></div></div>' +
       '<div class="tbl mt"><table><tr><th>' + T("model") + "</th><th>AUC</th><th>Recall</th><th>Precision</th><th>Accuracy</th></tr>" + rows + "</table></div></div>" +
+      labAICard() +
       '<div class="grid2 mt"><div class="card reveal"><h3>' + T("ab_cmp") + "</h3><p>" + T("ab_cmp_t") + '</p></div><div class="card reveal"><h3>' + T("ab_prec") + "</h3><p>" + T("ab_prec_t") + "</p></div></div>" +
       '<div class="card reveal mt"><h3>' + T("ab_imp") + "</h3><p>" + T("ab_imp_t") + "</p></div>" +
       '<h3 class="mt">' + T("ab_figs") + '</h3><div class="grid2 figs">' + figs.map(function (f) { return '<figure class="reveal" style="margin:0"><img loading="lazy" src="assets/figures/' + f[0] + '.png" alt="' + f[1] + '"><figcaption class="small center ltr">' + f[1] + "</figcaption></figure>"; }).join("") + "</div>" +
